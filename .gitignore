@@ -11,16 +11,22 @@
 *.zip
 
 # ==========================================================
-# Local Backups & Raw Field Photo Archives
+# Local Working Directories, Backups & Private Drafts
 # ==========================================================
+/.claude/
 /backups/
 /drive-download*/
 /references/
+/planning/
+/tmp/
+/Character Image Prompts/
+/docs/advisor-*/
+/docs/midterm/
 /Start Museum Review.command
 /READ-ME.txt
 
 # ==========================================================
-# Large 3D Binaries & Videos (Published via GitHub Releases)
+# Large 3D Binaries, Asset Packs & Builds (Published via GitHub Releases)
 # ==========================================================
 *.fbx
 *.FBX
@@ -28,12 +34,29 @@
 *.blend1
 *.blend2
 *.glb
+!/unity/Assets/Art/Visitor/AntepVisitor.glb
 *.gltf
 *.obj
 *.mtl
 *.mp4
 *.mov
 *.webm
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+*.app
+
+# Heavy Unity Asset Packs fetched via unity/Tools/fetch_assets.sh (Release v0.2.0)
+/unity/Assets/CampaignStage/Meshes/
+/unity/Assets/CampaignStage/01_Tree_Leaves_Foliage_*_breeze.asset
+/unity/Assets/CampaignStage/01_Tree_Leaves_Foliage_*_breeze.asset.meta
+/unity/Assets/Art/Exhibits/
+/unity/Assets/Art/SurfaceLibrary/
+/unity/Assets/Art/People/
+/unity/Assets/Art/Motion/
+/unity/Assets/Models/Campaign/
+/unity/Assets/Models/Archive/
 
 # ==========================================================
 # Intermediate Reconstruction & Heavy Review Dumps
@@ -59,7 +82,7 @@ __pycache__/
 /output/*/video/smooth-export/
 
 # ==========================================================
-# Unity 3D (for /unity project directory)
+# Unity 3D Generated Folders & Build Outputs
 # ==========================================================
 /[Uu]nity/[Ll]ibrary/
 /[Uu]nity/[Tt]emp/
@@ -70,14 +93,13 @@ __pycache__/
 /[Uu]nity/[Uu]ser[Ss]ettings/
 /[Uu]nity/[Mm]emoryCaptures/
 /[Uu]nity/[Rr]ecordings/
+/[Uu]nity/.utmp/
+/[Uu]nity/[Dd]eliverables/
+/[Uu]nity/[Pp]reviews/
 /[Uu]nity/Assets/AssetStoreTools*
 *.pidb.meta
 *.pdb.meta
 *.mdb.meta
-*.apk
-*.aab
-*.unitypackage
-*.app
 crashlytics-build.properties
 *.csproj
 *.unityproj
