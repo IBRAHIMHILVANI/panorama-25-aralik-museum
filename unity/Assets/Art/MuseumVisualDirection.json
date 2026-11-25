@@ -1,0 +1,190 @@
+{
+  "surfaceProfiles": [
+    { "id": "stone", "roughness": 0.76, "metallic": 0.0, "detail": 0.24, "mip": 0.78 },
+    { "id": "limestone", "roughness": 0.72, "metallic": 0.0, "detail": 0.29, "mip": 0.7 },
+    { "id": "walnut", "roughness": 0.45, "metallic": 0.0, "detail": 0.55, "mip": 0.69 },
+    { "id": "steel", "roughness": 0.36, "metallic": 0.52, "detail": 0.19, "mip": 0.69 },
+    { "id": "bronze", "roughness": 0.4, "metallic": 0.46, "detail": 0.19, "mip": 0.69 },
+    { "id": "bark", "roughness": 0.87, "metallic": 0.0, "detail": 0.41, "mip": 0.92 },
+    { "id": "cloth", "roughness": 0.87, "metallic": 0.0, "detail": 0.21, "mip": 0.48 },
+    { "id": "paint", "roughness": 0.37, "metallic": 0.09, "detail": 0.12, "mip": 0.92 },
+    { "id": "earth", "roughness": 0.87, "metallic": 0.0, "detail": 0.38, "mip": 0.68 }
+  ],
+  "rooms": [
+    {"id": "part00", "label": "Tramvay ve istasyon", "view": "station", "look": "day", "key": "#ffe1b3", "fill": "#c4dbe6", "intensity": 2.4, "ambient": 1.32, "exposure": 1.12,
+      "surfaces": [
+        {"profile": "tram-paint", "prefix": ["PT8_Body", "PT8_Nose_Skirt", "PT8Enamel", "PT8 door enamel", "PT8_Door_Leaves"], "color": "#c8bca8"},
+        {"profile": "tram-lining", "prefix": ["PT8_Lining"], "color": "#bcbfc1"},
+        {"profile": "tram-paint", "prefix": ["Orange"], "color": "#e7802b"},
+        {"profile": "tram-paint", "prefix": ["PT8_Shell_Red", "PT8_Grab_Orange"], "color": "#d9521f"},
+        {"profile": "tram-paint", "prefix": ["PT8_Off_White"], "color": "#cacbcb"},
+        {"profile": "glass", "prefix": ["PT8_Window"], "color": "#4a6163", "alpha": 0.13},
+        {"profile": "glass", "prefix": ["Front_Glass"], "color": "#141d24", "alpha": 0.78},
+        {"profile": "glass", "prefix": ["PT8Panes", "PT8 door panes"], "color": "#213033", "alpha": 0.29},
+        {"profile": "glass", "prefix": ["Shelter_Canopy_Glass"], "color": "#c3dadb", "alpha": 0.82},
+        {"profile": "tram-floor-vinyl", "prefix": ["PT8_Rubber_Grey", "Tram_Interior"]},
+        {"profile": "pt8-moquette", "prefix": ["PT8_Original_Fabric"], "dropPhoto": true},
+        {"profile": "rubber", "prefix": ["Rail_Bellows", "PT8_Grip_Black"]},
+        {"profile": "paint", "prefix": ["White"]},
+        {"profile": "station-platform-tile", "prefix": ["Paver_"]},
+        {"profile": "tactile-guidance-plate", "prefix": ["Tactile_Yellow"]},
+        {"profile": "track-brick-0", "prefix": ["Track_Paver_0"]},
+        {"profile": "track-brick-1", "prefix": ["Track_Paver_1"]},
+        {"profile": "track-brick-2", "prefix": ["Track_Paver_2"]},
+        {"profile": "track-brick-3", "prefix": ["Track_Paver_3"]},
+        {"profile": "track-brick-4", "prefix": ["Track_Paver_4"]},
+        {"profile": "track-bed", "prefix": ["Rail_Bed"]},
+        {"profile": "brick-grout", "prefix": ["Station_Paver_Joint"], "color": "#908b83"},
+        {"profile": "station-turf", "prefix": ["Station_Turf_Original_Photo"], "dropPhoto": true},
+        {"profile": "grass", "prefix": ["Median_Grass_0"], "color": "#4f5916"},
+        {"profile": "grass", "prefix": ["Median_Grass_1"], "color": "#576120"},
+        {"profile": "grass", "prefix": ["Median_Grass_2"], "color": "#5e6928"},
+        {"profile": "grass", "prefix": ["Median_Grass_3"], "color": "#697336"},
+        {"profile": "platform-face-tile", "prefix": ["Platform_Body"]},
+        {"profile": "kerb-concrete", "prefix": ["Curb"]},
+        {"profile": "sidewalk-concrete-slab", "prefix": ["Sidewalk"]},
+        {"profile": "street-block-pavers-grey", "prefix": ["Street_Stone"]},
+        {"profile": "asphalt-city", "prefix": ["Asphalt"]},
+        {"profile": "bench-slats-weathered", "prefix": ["REF_Wood"]},
+        {"profile": "powder-coat", "prefix": ["Frame_Grey"], "color": "#3c4146"},
+        {"profile": "powder-coat", "prefix": ["Bench_Frame"], "color": "#2b2d2f"},
+        {"profile": "powder-coat", "prefix": ["Pole_Green"], "color": "#2a594d"},
+        {"profile": "tram-paint", "prefix": ["PT8_Articulation_Aluminium"], "color": "#aaaaa5"},
+        {"profile": "steel", "prefix": ["Rail_Steel", "Steel", "PT8_Frame_Metal"]},
+        {"profile": "bark", "prefix": ["Tree_Bark"]}
+      ],
+      "splits": [
+        {"material": "White", "renderers": ["PT8_White", "PT8_Smooth_Nose_White"], "name": "PT8_Body"},
+        {"material": "Steel", "renderers": ["PT8_Smooth_Nose_Steel"], "name": "PT8_Nose_Skirt"},
+        {"material": "Curb", "renderers": ["Station_Platform_"], "name": "Platform_Body"},
+        {"material": "Shelter_Glass", "renderers": ["Shelter_Glass_"], "name": "Shelter_Canopy_Glass"}
+      ],
+      "linings": [
+        {"renderer": "PT8_White", "name": "PT8_Lining"},
+        {"renderer": "PT8_Orange", "name": "PT8_Door_Leaves", "above": 0.2},
+        {"renderer": "Station_Bench_", "name": "Bench_Frame", "below": 0.85}
+      ],
+      "twoSided": ["Shelter_Glass_"]
+    },
+    {"id": "part01", "label": "Avlu ve bahçe", "view": "courtyard", "look": "day", "key": "#ffdbac", "fill": "#c7e4f0", "intensity": 2.7, "ambient": 1.22, "exposure": 1.1,
+      "surfaces": [
+        {"profile": "basalt-court", "prefix": ["Basalt_Paver_"]},
+        {"profile": "granite-light", "prefix": ["Entry_Paver_", "Stone_Grey_Light"]},
+        {"profile": "cladding-sand", "prefix": ["Limestone_"]},
+        {"profile": "stone-charcoal", "prefix": ["Stone_Grey"]},
+        {"profile": "stone", "prefix": ["Entry_Joints"], "color": "#262524"},
+        {"profile": "stone", "prefix": ["Basalt_"], "color": "#746d66"},
+        {"profile": "bronze", "prefix": ["Metal_Bronze"]},
+        {"profile": "walnut-dark", "prefix": ["Wood_Seat", "REF_Wood"]},
+        {"profile": "bark-plane", "prefix": ["Tree_Bark", "Plant_Bark"]},
+        {"profile": "bark", "prefix": ["Tree_Bark", "Plant_Bark"]},
+        {"profile": "earth", "prefix": ["Soil"]}
+      ],
+      "splits": [
+        {"material": "Basalt_Joints", "renderers": ["Passage_Slab", "Arrival_Slab"], "name": "Entry_Joints"}
+      ]
+    },
+    {"id": "part02", "label": "Harita salonu", "view": "maphall", "look": "museum", "key": "#ffd095", "fill": "#cddce9", "intensity": 1.55, "ambient": 1.12, "exposure": 1.12,
+      "surfaces": [
+        {"profile": "porcelain-dark", "prefix": ["Upper_Stone"]},
+        {"profile": "marble-white", "prefix": ["Atrium_Marble"]},
+        {"profile": "wall-paint", "prefix": ["Atrium_White"], "color": "#d7d4cd"},
+        {"profile": "wall-paint", "prefix": ["Gallery_Wall", "Gallery_Column"], "color": "#90908d"},
+        {"profile": "stone", "prefix": ["Gallery_Dark"]},
+        {"profile": "walnut-dark", "prefix": ["Handrail_Wood"]},
+        {"profile": "steel", "prefix": ["Steel", "Rail_Black", "Black_Frame"]}
+      ],
+      "splits": [
+        {"material": "Atrium_White", "renderers": ["Atrium_Inner_Fascia"], "name": "Atrium_Marble"}
+      ]
+    },
+    {"id": "part03", "label": "Arşiv salonu", "view": "documents", "look": "museum", "key": "#ffd39c", "fill": "#c9d3d8", "intensity": 1.5, "ambient": 1.14, "exposure": 1.13,
+      "surfaces": [
+        {"profile": "basalt-flag", "prefix": ["Floor_Stone", "Floor_Base"], "yaw": "0"},
+        {"profile": "wall-paint", "prefix": ["Wall_Gray"], "color": "#9faaa7"},
+        {"profile": "wall-paint", "prefix": ["Case_Base", "Case_Interior"], "color": "#8a8b82"},
+        {"profile": "walnut-dark", "prefix": ["Wood_Frame", "Exhibit_Wood"]},
+        {"profile": "bronze", "prefix": ["Gold_Frame", "Case_White_Edge", "Exhibit_Brass"]},
+        {"profile": "steel", "prefix": ["Cable_Tray"], "color": "#a3a5a6"},
+        {"profile": "steel", "prefix": ["Ceiling_Steel", "Black_Frame"]}
+      ],
+      "splits": [
+        {"material": "Ceiling_Steel", "renderers": ["Long_Cable_Tray", "Cable_Tray_Rungs"], "name": "Cable_Tray"}
+      ]
+    },
+    {"id": "part04", "label": "Kastel ve yazışmalar", "view": "kastel", "look": "stone", "key": "#ffbf7b", "fill": "#a4b4bd", "intensity": 1.5, "ambient": 0.89, "exposure": 1.13,
+      "surfaces": [
+        {"profile": "havara-rock", "prefix": ["Stone_Rough"]},
+        {"profile": "kastel-mortar", "prefix": ["Stone_Base"]},
+        {"profile": "limestone-kastel", "prefix": ["Stone_"]},
+        {"profile": "wall-paint", "prefix": ["Hero_Wall"], "color": "#4d4d4f"},
+        {"profile": "wall-paint", "prefix": ["Wall_Gray"], "color": "#5c5c5e"},
+        {"profile": "basalt-flag", "prefix": ["Floor_"], "yaw": "-0.4"},
+        {"profile": "grain-wood", "prefix": ["Bench_Wood"], "color": "#aa815c"},
+        {"profile": "slat-ceiling", "prefix": ["Slat_Wood"]},
+        {"profile": "steel", "prefix": ["Black", "Frame_Black"]}
+      ]
+    },
+    {"id": "part05", "label": "Resim galerisi", "view": "paintings", "look": "museum", "key": "#ffcd92", "fill": "#c8d0d0", "intensity": 1.42, "ambient": 0.95, "exposure": 1.1,
+      "surfaces": [
+        {"profile": "basalt-flag", "prefix": ["Gallery_Floor", "Floor_Stone"], "yaw": "0"},
+        {"profile": "wall-paint", "prefix": ["Gallery_Wall"], "color": "#a3aa8a"},
+        {"profile": "wall-paint", "prefix": ["Slats"], "color": "#d0cfca"},
+        {"profile": "walnut-dark", "prefix": ["Desk_Wood", "Frame_Wood"]},
+        {"profile": "bronze", "prefix": ["Frame_Gold"]},
+        {"profile": "steel-polished", "prefix": ["Post_Metal"], "color": "#b9b9b6"},
+        {"profile": "cloth", "prefix": ["Rope"], "color": "#9c896f"}
+      ]
+    },
+    {"id": "part06", "label": "Dioramalar", "view": "community", "look": "museum", "key": "#ffd4a4", "fill": "#b7c5d5", "intensity": 1.38, "ambient": 0.91, "exposure": 1.1,
+      "surfaces": [
+        {"profile": "basalt-flag-polished", "prefix": ["Floor"]},
+        {"profile": "wall-paint", "prefix": ["Wall"], "color": "#a7aaae"},
+        {"profile": "earth-diorama", "prefix": ["REF_Earth"]},
+        {"profile": "rubble-stone", "prefix": ["Rubble_"]},
+        {"profile": "walnut-dark", "prefix": ["Rail_Wood"]},
+        {"profile": "timber-weathered", "prefix": ["REF_Wood"]},
+        {"profile": "cloth", "prefix": ["REF_Cloth"]},
+        {"profile": "steel", "prefix": ["Steel", "REF_Iron"]}
+      ]
+    },
+    {"id": "part07", "label": "360° panorama", "view": "panorama", "look": "panorama", "key": "#ffd5aa", "fill": "#c9d6de", "intensity": 1.52, "ambient": 1.13, "exposure": 1.12,
+      "surfaces": [
+        {"profile": "wall-paint", "prefix": ["Stair_Wall"], "color": "#999593"},
+        {"profile": "stair-tread", "prefix": ["Stair_Step"]},
+        {"profile": "sett-grey", "prefix": ["Walk_Stone"]},
+        {"profile": "cobble-grey", "prefix": ["Walk_Cobble_"]},
+        {"profile": "stage-ashlar", "prefix": ["Stone_"]},
+        {"profile": "earth-battle", "prefix": ["REF_Earth"]},
+        {"profile": "rubble-stone", "prefix": ["Rubble_"]},
+        {"profile": "canvas-canopy", "prefix": ["Canopy_Tank_Cloth", "Canopy_Wagon_Cloth", "Canopy_Overlap_Cloth"]},
+        {"profile": "cloth", "prefix": ["Canopy_", "REF_Cloth", "REF_Rug", "Rope_Fibre"]},
+        {"profile": "steel-polished", "prefix": ["Handrail"], "color": "#9a9a98"},
+        {"profile": "timber-weathered", "prefix": ["REF_Wood"]},
+        {"profile": "bronze", "prefix": ["Upper_Corridor_Lantern_Metal"]}
+      ],
+      "splits": [
+        {"material": "Stone_0", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_0"},
+        {"material": "Stone_1", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_1"},
+        {"material": "Stone_2", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_2"},
+        {"material": "Stone_3", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_3"},
+        {"material": "Stone_4", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_4"},
+        {"material": "Stone_5", "renderers": ["Panorama_Walk_Cobbles"], "name": "Walk_Cobble_5"}
+      ]
+    },
+    {"id": "part08", "label": "Sinevizyon", "view": "cinema", "look": "cinema", "key": "#ffca8a", "fill": "#c4d8ef", "intensity": 1.12, "ambient": 0.65, "exposure": 1.13,
+      "surfaces": [
+        {"profile": "oak-veneer", "prefix": ["Cinema_Oak"]},
+        {"profile": "acoustic-white", "prefix": ["Cinema_Side_Panel"]},
+        {"profile": "carpet-strie", "prefix": ["Cinema_Carpet"], "dropPhoto": true},
+        {"profile": "leather-dark", "prefix": ["Cinema_Chair"]},
+        {"profile": "walnut-dark", "prefix": ["Cinema_Legs"]},
+        {"profile": "wall-paint", "prefix": ["Cinema_Ceiling"], "color": "#494d4f"},
+        {"profile": "steel", "prefix": ["Cinema_Metal", "Cinema_Panel_Joint"]}
+      ],
+      "splits": [
+        {"material": "Cinema_Oak", "renderers": ["Cinema_Side_Wall_"], "name": "Cinema_Side_Panel"}
+      ]
+    }
+  ]
+}
