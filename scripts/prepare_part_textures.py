@@ -1,3 +1,4 @@
+import os
 """Create only missing source-photo textures requested by a staged scene."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -10,7 +11,7 @@ def convert(name):
     if not re.fullmatch(r'IMG_\d+\.jpg',name):
         assert (full/name).exists(),name;return
     source=ROOT/'drive-download-20261025T105004Z-1-001'/(Path(name).stem+'.HEIC')
-    if not source.exists():source=Path('/Volumes/ssd/Projects/Musuem Gaziantep/drive-download-20261025T105004Z-1-001')/(Path(name).stem+'.HEIC')
+    if not source.exists():source=Path(os.environ.get('MUSEUM_PHOTO_ARCHIVE', 'references/photos'))/(Path(name).stem+'.HEIC')
     for folder,size in [(full,4096),(preview,2048)]:
         if not (folder/name).exists():
             if source.exists():subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','95','-Z',str(size),str(source),'--out',str(folder/name)],capture_output=True,check=True)

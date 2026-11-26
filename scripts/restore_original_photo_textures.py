@@ -1,10 +1,11 @@
+import os
 """Restore real camera pixels after SSD reconnection; no generative enhancement."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image,ImageOps,ImageCms
 import json,re,subprocess,hashlib,shutil,io,sys
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=Path('/Volumes/ssd/Projects/Musuem Gaziantep/drive-download-20261025T105004Z-1-001')
+SOURCE=Path(os.environ.get('MUSEUM_PHOTO_ARCHIVE', 'references/photos'))
 OUT=ROOT/'output/Gaziantep-Museum-2026-10-25/textures'
 PREVIEW=ROOT/'review/walkthrough/textures'
 BACKUP=ROOT/'backups/fidelity-followup-2026-10-26/low-resolution-textures'
