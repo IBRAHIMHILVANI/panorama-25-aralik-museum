@@ -20,6 +20,8 @@ namespace AntepMuseum
             "hint", "map", "water", "telegraph", "supply", "shield", "repair", "aid", "sound", "mute",
             "walk", "eye", "compass", "star", "lock", "play", "home",
             "pin", "arrow", "diamond", "warning", "clock", "person", "rosette", "talk",
+            // The approved story's five: what is carried (ticket, pouch, scissors), what is seen (seal), what burns (flame).
+            "ticket", "pouch", "scissors", "seal", "flame",
             // Always the last entry: an unknown name falls back to it.
             "dot"
         };
@@ -43,11 +45,29 @@ namespace AntepMuseum
         private static readonly float[] FlameFlick = { 15f, 11f, 19.2f, 18.2f, 18f, 10.4f };
         private static readonly float[] FlameCore = { 9.7f, 8f, 11.4f, 14.6f, 14.3f, 8f };
 
+        // Board glyph names already looked up: true when the board family draws something for the name.
+        private static readonly Dictionary<string, bool> boardDrawn = new();
+
         /// <summary>True when <paramref name="name"/> is one of the interface pictograms ("dot" included).</summary>
         public static bool Has(string name) => !string.IsNullOrEmpty(name) && System.Array.IndexOf(Names, name) >= 0;
 
-        /// <summary>Returns the sprite for a pictogram name, falling back to a plain dot.</summary>
-        public static Sprite Find(string name) => Get(name);
+        /// <summary>
+        /// The sprite for a name of either pictogram family: an interface icon first, then a board
+        /// glyph (fountain, bridge, house, tool, cloth and the rest of <see cref="BoardGlyphs"/>). A name
+        /// neither family knows gives the plain dot, never an empty picture.
+        /// </summary>
+        public static Sprite Find(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return Get("dot");
+            if (Has(name)) return Get(name);
+            if (!boardDrawn.TryGetValue(name, out bool drawn))
+            {
+                // A board glyph nobody drew comes back empty: paint it small once and look for ink.
+                foreach (byte cover in BoardGlyphs.Paint(name, 12)) if (cover > 40) { drawn = true; break; }
+                boardDrawn[name] = drawn;
+            }
+            return drawn ? BoardArt.Glyph(name) : Get("dot");
+        }
 
         /// <summary>The sprite for a pictogram name. Unknown names give a plain dot rather than nothing.</summary>
         public static Sprite Get(string name)
