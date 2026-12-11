@@ -2,10 +2,6 @@ using UnityEngine;
 
 namespace AntepMuseum
 {
-    /// <summary>
-    /// Interactive exhibit point placed inside a streamed museum hall scene.
-    /// Provides exhibit metadata, display photography, and an interaction anchor point.
-    /// </summary>
     public sealed class MuseumSite : MonoBehaviour
     {
         public int room;
@@ -15,12 +11,10 @@ namespace AntepMuseum
         [TextArea] public string summary;
         public Texture2D image;
         public VisitorWalk guide;
-        /// <summary>Nearest route sample index to where the visitor stands at this exhibit (-1 if unassigned).</summary>
+        /// <summary>Nearest route sample to where the visitor stands at this site; -1 in scenes generated before the approved story.</summary>
         public int sample = -1;
+        /// <summary>Who stands here, as a <see cref="KeeperId"/> number; -1 nobody.</summary>
         public int keeper = -1;
-
-        public Vector3 Point => guide
-            ? guide.transform.position + Vector3.up * 1.76f
-            : transform.position + Vector3.up * 1.25f;
+        public Vector3 Point => guide ? guide.transform.position + Vector3.up * 1.76f : transform.position + Vector3.up * 1.25f;
     }
 }

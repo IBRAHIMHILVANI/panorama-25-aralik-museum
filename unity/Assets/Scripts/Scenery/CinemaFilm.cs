@@ -3,8 +3,7 @@ using UnityEngine;
 namespace AntepMuseum
 {
     /// <summary>
-    /// The Sinevizyon screen as a place to show the film's stills. OWNER: workstream "film"
-    /// (behaviour); fields frozen by the seam because the generator fills them.
+    /// The Sinevizyon screen as a place to show the film's stills.     /// (behaviour); fields frozen by the seam because the generator fills them.
     ///
     /// The hall's shared material is never edited: a still is laid on the screen with a property
     /// block and taken off by dropping that block. A change of picture passes through dark, the
