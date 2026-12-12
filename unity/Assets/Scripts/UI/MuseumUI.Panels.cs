@@ -216,7 +216,7 @@ namespace AntepMuseum
         }
 
         /// <summary>
-        /// After Panel(): an empty area inside the page, below the body text, reserved for a custom
+        /// After Panel: an empty area inside the page, below the body text, reserved for a custom
         /// widget (puzzle board, portrait). Spans the text column; height in reference pixels.
         /// </summary>
         public RectTransform Stage(float height)

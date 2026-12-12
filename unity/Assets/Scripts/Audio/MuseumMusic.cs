@@ -4,7 +4,7 @@ using UnityEngine;
 namespace AntepMuseum
 {
     /// <summary>
-    /// The score. SOUND 25 Nov 2026: a recorded piece for soft strings, played as one endless loop
+    /// The score. a recorded piece for soft strings, played as one endless loop
     /// (Resources/Music/Museum, made seamless by Tools/Music/make_loop.py), louder on the title screen,
     /// quieter out of doors and in the cinema. Selected ambient score mixed to remain subtle during gallery exploration.
     /// game: the score before it improvised a phrase of plucked kanun notes every ten to twenty seconds over a

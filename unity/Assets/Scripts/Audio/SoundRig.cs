@@ -7,9 +7,9 @@ namespace AntepMuseum
     /// loads and owns every non-spatial AudioSource in the game.
     ///
     /// Play levels (on top of the clip levels documented in <see cref="SoundRecipes"/>):
-    ///   stingers .90 – 1.0 · tram bell and doors .85 · pickup, confirm, deny, warning .75 – .85 ·
-    ///   interface ticks .75 – .80 · footsteps .70 – .96 by speed · ambience spots .2 – .9 ·
-    ///   room tones .94 – 1.0 · battle layers up to .75 · drone .09 – .44 · plucked phrases .5 – .95.
+    /// stingers .90 – 1.0 · tram bell and doors .85 · pickup, confirm, deny, warning .75 – .85 ·
+    /// interface ticks .75 – .80 · footsteps .70 – .96 by speed · ambience spots .2 – .9 ·
+    /// room tones .94 – 1.0 · battle layers up to .75 · drone .09 – .44 · plucked phrases .5 – .95.
     /// A centred 2D source reaches each speaker 3 dB down, so these levels put a walk through a
     /// gallery near -23 LUFS and a still room near -27 LUFS: loud enough for a phone speaker,
     /// with interface ticks under the stingers and the room tones well under both.
@@ -52,7 +52,7 @@ namespace AntepMuseum
         // UI feedback cues tuned for warm, non-fatiguing acoustic resonance: the cues made of plucked kanun strings and
         // small bells (Confirm, Pickup, Solve, Fail, Chapter, WaveStart, WaveWon, Arrive) play about 4 dB lower than
         // before, under the recorded score instead of over it. Before: .75, .85, .95, .9, 1, 1, 1, .95.
-        //                                                  Tap  Confirm Deny  Open Close Page Pickup Solve Fail Chapter Warning WaveStart WaveWon Doors Bell Arrive
+        // Tap Confirm Deny Open Close Page Pickup Solve Fail Chapter Warning WaveStart WaveWon Doors Bell Arrive
         private static readonly float[] CueLevel = { .8f, .5f,   .75f, .8f, .75f, .8f, .55f,  .6f,  .6f, .62f,   .75f,   .62f,     .62f,   .85f, .85f, .6f };
         // Hall (0 station … 8 cinema) to room tone.
         private static readonly int[] RoomBed =

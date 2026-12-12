@@ -9,13 +9,13 @@ namespace AntepMuseum
     /// faded and levelled according to the loudness plan below.
     ///
     /// Loudness plan (clip level, before the play volume set by the sound rig):
-    ///   stingers and tram bell   peak  -3 … -4 dBFS
-    ///   pickup, confirm, deny    peak  -5 … -6 dBFS
-    ///   footsteps                peak  -6 dBFS
-    ///   interface ticks, pages   peak  -8 … -11 dBFS
-    ///   ambience spots           peak -10 … -13 dBFS
-    ///   battle and tram loops    RMS  -18 … -20 dBFS
-    ///   room tones and drone     RMS  -22 … -28 dBFS
+    /// stingers and tram bell peak -3 … -4 dBFS
+    /// pickup, confirm, deny peak -5 … -6 dBFS
+    /// footsteps peak -6 dBFS
+    /// interface ticks, pages peak -8 … -11 dBFS
+    /// ambience spots peak -10 … -13 dBFS
+    /// battle and tram loops RMS -18 … -20 dBFS
+    /// room tones and drone RMS -22 … -28 dBFS
     /// Energy is kept between 300 Hz and 4 kHz, where a phone speaker can play it.
     /// </summary>
     internal static class SoundRecipes
@@ -620,7 +620,7 @@ namespace AntepMuseum
                 for (int s = 0; s < shots; s++)
                     MixWrapped(d, crack, (int)((centre + rng.Range(0f, .05f)) * loop) % loop, rng.Range(.35f, 1.2f));
             }
-            // Düyek-like pattern in eighths: dum tek . tek dum . tek .  (four bars fill the loop exactly)
+            // Düyek-like pattern in eighths: dum tek . tek dum . tek . (four bars fill the loop exactly)
             var dum = new float[Samples(.6f)]; Bendir(dum, 0, 1f, true, ref rng);
             var tek = new float[Samples(.2f)]; Bendir(tek, 0, 1f, false, ref rng);
             const string pattern = "DT.TD.T.";

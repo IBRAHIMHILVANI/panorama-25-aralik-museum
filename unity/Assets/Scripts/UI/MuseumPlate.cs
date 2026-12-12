@@ -4,14 +4,14 @@ using UnityEngine.UI;
 namespace AntepMuseum
 {
     /// <summary>
-    /// SEAM FILE, owned by the integrator. Lettering on a brass plate in a hall: a keeper's name
+    /// Lettering on a brass plate in a hall: a keeper's name
     /// plate, a gate's plaque. The generator builds only the blank plate and hands over its
     /// transform; the words are written here at run time from StoryScript, so no Turkish text is
     /// baked into a scene and a changed name needs no scene generation.
     /// </summary>
     internal static class MuseumPlate
     {
-        // INTEGRATOR (session 3): 600, was 200. At 200 a 0.32 x 0.09 m plate was 64 x 18 units, best fit could not go
+        // 600, was 200. At 200 a 0.32 x 0.09 m plate was 64 x 18 units, best fit could not go
         // below size 10, and a two-word name ("GÜLSÜM ANA", "SİNEVİZYON · BİLET") wrapped and lost its second line.
         // At 600 the same plate is 192 x 54 units: every name and plaque fits, and the glyphs are three times sharper.
         private const float Density = 600f;     // canvas units per metre
