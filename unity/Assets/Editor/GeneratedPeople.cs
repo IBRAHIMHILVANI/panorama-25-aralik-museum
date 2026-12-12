@@ -18,15 +18,15 @@ namespace AntepMuseum.Editor
     /// generated people stand is data: <see cref="Listing"/>. A new person needs a line there
     /// and no code (Tools/add_person.py copies a staged person in and writes that line).
     ///
-    ///   python3 Tools/prepare_people.py      writes &lt;id&gt;/&lt;id&gt;.glb, _color and _gloss from the delivery
-    ///   python3 Tools/add_person.py &lt;id&gt;     copies a staged, prepared person in and lists them
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.GeneratedPeople.Report
+    /// python3 Tools/prepare_people.py writes &lt;id&gt;/&lt;id&gt;.glb, _color and _gloss from the delivery
+    /// python3 Tools/add_person.py &lt;id&gt; copies a staged, prepared person in and lists them
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.GeneratedPeople.Report
     ///
     /// For a listed person this class builds, beside the prepared files:
-    ///   &lt;id&gt;_Mesh.asset    the skinned mesh without what the game never uses, with levels of detail, not kept in memory twice
-    ///   &lt;id&gt;_Avatar.asset  a Unity Humanoid avatar: a T-pose reference, tuned until the person's standing clip stands them right
-    ///   &lt;id&gt;.mat           URP Lit from the person's own colour picture
-    ///   &lt;id&gt;.prefab        the figure <see cref="CharacterCast"/> casts, resting as delivered
+    /// &lt;id&gt;_Mesh.asset the skinned mesh without what the game never uses, with levels of detail, not kept in memory twice
+    /// &lt;id&gt;_Avatar.asset a Unity Humanoid avatar: a T-pose reference, tuned until the person's standing clip stands them right
+    /// &lt;id&gt;.mat URP Lit from the person's own colour picture
+    /// &lt;id&gt;.prefab the figure <see cref="CharacterCast"/> casts, resting as delivered
     /// and, once for everybody, the standing motion of generated people (<see cref="MotionFolder"/>):
     /// the game's controller with Idle, IdleLook and the clips named in the listing replaced by a
     /// calm stance baked from the motion library. Everything is rebuilt only when what it is made
@@ -75,7 +75,7 @@ namespace AntepMuseum.Editor
             public string[] sameLegs;
             /// <summary>
             /// The game's clips of which only the arms, from the collar bones out, are played over the whole standing body.
-            /// LOOK 25 Nov 2026: the library's Counter_Show, which every keeper plays on the second line of a talk, spread
+            /// the library's Counter_Show, which every keeper plays on the second line of a talk, spread
             /// the arms and at the same time bent the trunk 12 degrees to one side, bowed it 10 forward and threw the face
             /// 20 to 30 degrees up toward the ceiling (PeopleCapture.Check, Logs/look/people/check-before): with its arms only,
             /// the person opens the arms upright and the look-at keeps the face on the visitor.
@@ -230,7 +230,12 @@ namespace AntepMuseum.Editor
             return folded.ToString();
         }
 
-        /// <summary>Maps each listed person entry to its matching CharacterCast row index.</summary>
+        /// <summary>
+        /// The cast rows each listed person plays. A role is a title of CharacterCast's table or the
+        /// name of a person of Quest.Keepers. A title says which row; the story says who that row is,
+        /// so a person put on the row of somebody else is refused (titles were renamed and reordered
+        /// when the approved story came in: "desk witness" is Hanife's row, not Sabri's).
+        /// </summary>
         private static Dictionary<Entry, int[]> Plays(Entry[] people)
         {
             string[] titles = CharacterCast.Titles;
@@ -240,13 +245,30 @@ namespace AntepMuseum.Editor
             foreach (var entry in people)
             {
                 var rows = new List<int>();
+                string who = Fold(entry.id) + " " + Fold(entry.name);
                 foreach (string named in entry.roles ?? Array.Empty<string>())
                 {
                     string role = (named ?? "").Trim();
                     if (role.Length == 0) continue;
                     int row = Array.FindIndex(titles, t => string.Equals(t, role, StringComparison.OrdinalIgnoreCase));
+                    bool byPerson = false;
+                    if (row < 0)
+                    {
+                        var keeper = Quest.Keepers.Where(k => Fold(k.Id.ToString()) == Fold(role)).ToArray();
+                        if (keeper.Length == 1) { row = keeper[0].Role; byPerson = true; }
+                    }
                     if (row < 0 || row >= titles.Length)
-                        throw new InvalidDataException($"{Listing}: {entry.id} plays '{role}', which is not a row of CharacterCast.Cast ({Titles()}).");
+                        throw new InvalidDataException($"{Listing}: {entry.id} plays '{role}', which is neither a row of CharacterCast.Cast ({Titles()}) " +
+                            $"nor a person of Quest.Keepers ({string.Join(", ", Quest.Keepers.Select(k => k.Id))}).");
+                    var story = Quest.Keepers.Where(k => k.Role == row).Select(k => k.Id.ToString()).ToArray();
+                    if (!byPerson && story.Length > 0 && !story.Any(k => who.Contains(Fold(k))))
+                    {
+                        var own = Quest.Keepers.Where(k => who.Contains(Fold(k.Id.ToString())))
+                            .Select(k => $"{k.Id} plays row {k.Role} '{titles[k.Role]}'").ToArray();
+                        throw new InvalidDataException($"{Listing}: {entry.id} ({entry.name}) is listed for '{titles[row]}', row {row}, which the story gives to " +
+                            $"{string.Join(" and ", story)}{(own.Length > 0 ? "; " + string.Join(", ", own) : "")}. " +
+                            "Name the role by the person (\"roles\": [\"Sabri\"]) or by the title of their own row.");
+                    }
                     if (taken.TryGetValue(row, out string other) && other != entry.id)
                         throw new InvalidDataException($"{Listing}: row {row} '{titles[row]}' is given to both {other} and {entry.id}.");
                     taken[row] = entry.id;
@@ -613,6 +635,7 @@ namespace AntepMuseum.Editor
                 {
                     string meshPath = At(entry, skins.Length == 1 ? "_Mesh.asset" : $"_Mesh{slot}.asset");
                     var mesh = Lean(skin.sharedMesh, Path.GetFileNameWithoutExtension(meshPath));
+                    if (entry.id == "torun") FitSatchel(mesh,skin.bones);
                     var old = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
                     if (old)
                     {
@@ -738,6 +761,78 @@ namespace AntepMuseum.Editor
             MeshLodUtility.GenerateMeshLods(mesh, MeshLodLimit);
             MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Off);
             return mesh;
+        }
+
+        // Torun v2 has one continuous skin. In this mesh the pouch is behind
+        // the right hip, outside the silhouette of the jeans. Feather at the
+        // seam, preserving the existing four weights on the actual thigh.
+        private static void FitSatchel(Mesh mesh, Transform[] bones)
+        {
+            if (mesh.vertexCount!=53704 || bones.Length!=24) return;
+            int Index(string name) => Array.FindIndex(bones, bone=>bone.name==name);
+            int hip=Index("Hips"), spine=Index("Spine"), leg=Index("RightUpLeg");
+            if (hip<0 || spine<0 || leg<0) return;
+            var points=mesh.vertices;
+            var weights=mesh.boneWeights;
+            var mask=new float[points.Length];
+            int count=0;
+            float Ramp(float lo,float hi,float v) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(lo,hi,v));
+            for(int i=0;i<points.Length;i++)
+            {
+                Vector3 v=points[i];
+                float pocket=Ramp(.042f,.092f,v.x)*Ramp(.254f,.228f,v.x)*Ramp(.731f,.772f,v.y)*Ramp(1.08f,.978f,v.y);
+                mask[i]=pocket*Mathf.Max(Ramp(.093f,.140f,-v.z),Ramp(.159f,.195f,v.x)*Ramp(.007f,.047f,-v.z));
+                if(mask[i]>.55f)count++;
+            }
+            if(count<450 || count>6000)throw new InvalidDataException("Recheck satchel mask: "+count);
+            float before=0,after=0;
+            for(int i=0;i<points.Length;i++)
+            {
+                if(mask[i]<=0)continue;
+                var w=weights[i];
+                int[] ids={w.boneIndex0,w.boneIndex1,w.boneIndex2,w.boneIndex3};
+                float[] ws={w.weight0,w.weight1,w.weight2,w.weight3};
+                int from=Array.IndexOf(ids,leg);
+                if(from<0)continue;
+                before+=ws[from];
+                float share=ws[from]*mask[i]*.96f;
+                ws[from]-=share;
+                after+=ws[from];
+                var sums=new Dictionary<int,float>();
+                void Add(int id,float a) => sums[id]=(sums.TryGetValue(id,out float old)?old:0f)+a;
+                for(int j=0;j<4;j++)Add(ids[j],ws[j]);
+                Add(hip,share*.87f);Add(spine,share*.13f);
+                var sorted=sums.OrderByDescending(a=>a.Value).Take(4).ToArray();
+                float norm=sorted.Sum(a=>a.Value);
+                Array.Resize(ref sorted,4);
+                weights[i]=new BoneWeight {
+                    boneIndex0=sorted[0].Key,weight0=sorted[0].Value/norm,
+                    boneIndex1=sorted[1].Key,weight1=sorted[1].Value/norm,
+                    boneIndex2=sorted[2].Key,weight2=sorted[2].Value/norm,
+                    boneIndex3=sorted[3].Key,weight3=sorted[3].Value/norm
+                };
+            }
+            mesh.boneWeights=weights;
+            Debug.Log($"Torun satchel: {count} central vertices, summed thigh contribution across feather {before:F1} to {after:F1}.");
+        }
+
+        // Rebuild the derived mesh from the unmodified imported geometry each time.
+        public static void RefitTorun()
+        {
+            string dir=Folder+"/torun/torun";
+            var model=AssetDatabase.LoadAssetAtPath<GameObject>(dir+".glb");
+            var skin=model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var current=AssetDatabase.LoadAssetAtPath<Mesh>(dir+"_Mesh.asset");
+            if(!skin || !current || skin.sharedMesh.vertexCount!=current.vertexCount)throw new InvalidDataException(dir);
+            var mesh=Lean(skin.sharedMesh,current.name);
+            FitSatchel(mesh,skin.bones);
+            EditorUtility.CopySerialized(mesh,current);
+            Object.DestroyImmediate(mesh);
+            var data=new SerializedObject(current);
+            data.FindProperty("m_IsReadable").boolValue=false;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(current);
+            AssetDatabase.SaveAssets();
         }
 
         private static Bounds InSpace(Bounds box, Transform from, Transform to)
@@ -1263,7 +1358,8 @@ namespace AntepMuseum.Editor
             var mapped = person.avatar.humanDescription.human.OrderBy(b => Array.IndexOf(HumanTrait.BoneName, b.humanName)).Select(b => $"{b.humanName}={b.boneName}");
             var missing = HumanTrait.BoneName.Where((b, i) => HumanTrait.RequiredBone(i)).Except(person.avatar.humanDescription.human.Select(b => b.humanName)).ToArray();
             string[] titles = CharacterCast.Titles;
-            string plays = rows.Length == 0 ? "no role of the cast" : string.Join(", ", rows.Select(r => $"row {r} '{titles[r]}'"));
+            string plays = rows.Length == 0 ? "no role of the cast" : string.Join(", ", rows.Select(r =>
+                $"row {r} '{titles[r]}' ({string.Join(" and ", Quest.Keepers.Where(k => k.Role == r).Select(k => k.Id))})"));
             return $"  {entry.id} \"{person.name}\" plays {plays}; stature {entry.stature:F2} m + hat {entry.hat:F2} m\n" +
                 $"    humanoid: valid {person.avatar.isValid}, human {person.avatar.isHuman}, {person.avatar.humanDescription.human.Length} bones mapped" +
                 $"{(missing.Length > 0 ? ", MISSING " + string.Join(",", missing) : "")}: {string.Join(", ", mapped)}\n" +

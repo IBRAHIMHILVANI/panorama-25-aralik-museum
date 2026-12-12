@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace AntepMuseum.Editor
 {
-    // Configures ambient visitor patrol paths per hall. The strollers of every hall: who they are, and the
+    // The strollers of every hall: who they are, and the
     // line each one strolls. A line is found, not drawn by hand: beside the visitor's own recorded route, on level
     // floor, where a body has room, clear of the people of the story, their sites and the rope gates, and away from the
     // other strollers. The points where there is something to look at within a few metres become the stops.
@@ -66,7 +66,8 @@ namespace AntepMuseum.Editor
                     keepOff.Add(site.transform.position);
                     if (site.guide) keepOff.Add(site.guide.transform.position);
                 }
-                foreach (var site in rootObject.GetComponentsInChildren<MuseumSite>(true)) keepOff.Add(site.transform.position);
+                foreach (var gate in rootObject.GetComponentsInChildren<MuseumGate>(true)) keepOff.Add(gate.transform.position);
+                foreach (var keeper in rootObject.GetComponentsInChildren<MuseumKeeper>(true)) keepOff.Add(keeper.figure ? keeper.figure.transform.position : keeper.transform.position);
             }
             bool Off(Vector3 point) => keepOff.Any(k => Mathf.Abs(k.y - point.y) < 2.2f && new Vector2(k.x - point.x, k.z - point.z).sqrMagnitude < StrollClear * StrollClear);
 

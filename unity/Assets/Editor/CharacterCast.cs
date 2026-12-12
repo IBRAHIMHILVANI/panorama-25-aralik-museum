@@ -21,8 +21,8 @@ namespace AntepMuseum.Editor
     /// <see cref="People"/> (prepared by Tools/prepare_characters.py), otherwise by
     /// the motion library's mannequin in that role's own museum finish.
     ///
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Report
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Lineup
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Report
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Lineup
     /// </summary>
     internal static class CharacterCast
     {
@@ -167,8 +167,8 @@ namespace AntepMuseum.Editor
             // PEOPLE PORT 22 Nov: a generated person stands, talks and glances with the standing motion of generated people:
             // the same controller with some clips replaced (GeneratedPeople.MotionFolder). Everyone else keeps the shared one.
             animator.runtimeAnimatorController = model.generated != null && model.generated.motion ? model.generated.motion : motion;
-            // WALK 25 Nov 2026 (evening): whoever walks in the grandson's body (the player, and the strollers dressed in it) walks his calmer walk.
-            // REPAIR 25 Nov 2026: the strollers in other bodies walk with their heads up, and every walker's playback follows
+            // whoever walks in the grandson's body (the player, and the strollers dressed in it) walks his calmer walk.
+            // the strollers in other bodies walk with their heads up, and every walker's playback follows
             // the ground its own walk's feet cover (VisitorGait.walkCover).
             var own = gait;
             if (role == 0) animator.runtimeAnimatorController = Walker(animator.runtimeAnimatorController, CalmWalkControllerPath, "Grandson", MotionForge.CalmWalk, out own.walkCover);
@@ -198,7 +198,8 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// Lists each cast role and its resolved character asset.
+        /// Lists who plays each role and whom each role plays in the approved story (from Quest.Keepers).
+        /// Also the quickest way to import and validate new people.
         /// </summary>
         public static void Report()
         {
@@ -207,12 +208,25 @@ namespace AntepMuseum.Editor
             for (int role = 0; role < Cast.Length; role++)
             {
                 var model = Resolve(role);
-                lines.Add($"  {role} {Cast[role].title}, {Cast[role].height:F2} m: " + (model.generated != null
+                // PEOPLE PORT 22 Nov: a generated person is named as such.
+                lines.Add($"  {role} {Cast[role].title}, {Cast[role].height:F2} m, plays {Plays(role)}: " + (model.generated != null
                     ? $"{model.generated.name}, generated ({model.folder}), {model.generated.top:F2} m" : model.person
                     ? $"{Cast[role].person} ({model.folder})"
                     : $"library mannequin in {Cast[role].finish} ({People}/{Cast[role].person} is not on disk)"));
             }
+            var unplayed = Quest.Keepers.Where(k => k.Role <= 0 || k.Role >= Cast.Length).Select(k => k.Id.ToString()).ToArray();
+            if (unplayed.Length > 0)
+                throw new InvalidDataException("Character cast: Quest.Keepers names roles the cast does not have for " + string.Join(", ", unplayed) + ".");
             Debug.Log("CHARACTER CAST\n" + string.Join("\n", lines));
+        }
+
+        /// <summary>The people of Quest.Keepers that a role plays, with their site; the visitor for role 0.</summary>
+        private static string Plays(int role)
+        {
+            if (role == 0) return "the visitor";
+            var people = Quest.Keepers.Where(k => k.Role == role)
+                .Select(k => k.Site == SiteAction.Arrive ? $"{k.Id} (no site)" : $"{k.Id} ({k.Site} {k.Number})").ToArray();
+            return people.Length == 0 ? "nobody in the approved story" : string.Join(" and ", people);
         }
 
         /// <summary>
@@ -221,7 +235,7 @@ namespace AntepMuseum.Editor
         /// models, finishes and retargeting can be judged before any hall is generated. Needs a
         /// graphics device: run without -nographics.
         ///
-        ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Lineup
+        /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.CharacterCast.Lineup
         /// </summary>
         public static void Lineup()
         {
@@ -317,7 +331,7 @@ namespace AntepMuseum.Editor
             var skins = figure.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             Need(skins.Length > 0 && skins.All(s => s.sharedMaterials.All(m => m && m.shader && m.shader.name == Lit)), "a skinned mesh is missing a URP Lit material.");
             var clips = figure.runtimeAnimatorController.animationClips.Where(c => c).GroupBy(c => c.name).ToDictionary(g => g.Key, g => g.First());
-            // WALK 25 Nov 2026: the grandson's body walks the calm walk in the walk's place (CalmWalk); REPAIR 25 Nov 2026: a
+            // the grandson's body walks the calm walk in the walk's place (CalmWalk); a
             // stroller in another body walks the upright walk there.
             if (!clips.ContainsKey("Walk") && clips.TryGetValue("WalkCalm", out var calm)) clips["Walk"] = calm;
             if (!clips.ContainsKey("Walk") && clips.TryGetValue("WalkUpright", out var upright)) clips["Walk"] = upright;
@@ -714,7 +728,7 @@ namespace AntepMuseum.Editor
         private static readonly Dictionary<string, (AnimatorOverrideController asset, RuntimeAnimatorController from, float cover)> walkers = new();
 
         /// <summary>
-        /// Applies damped locomotion curves for natural museum walking posture. <paramref name="current"/> (the
+        /// <paramref name="current"/> (the
         /// shared controller, or the standing motion of generated people built on it) with its walk replaced by the clip
         /// <paramref name="make"/> writes (MotionForge.CalmWalk or UprightWalk), stored at <paramref name="path"/> and rebuilt
         /// once per editor session. The new walk keeps the library walk's timing, so the blend thresholds stay valid;
@@ -889,7 +903,7 @@ namespace AntepMuseum.Editor
                 When(rest, VisitorMotion.Talking, false); When(rest, VisitorMotion.Seated, false);
             }
 
-            // WALK 25 Nov 2026: the jump. Entered and left from code (VisitorWalk.Leap and Land); a landing nobody
+            // the jump. Entered and left from code (VisitorWalk.Leap and Land); a landing nobody
             // takes over leaves by itself, back to standing.
             var leapStart = State(VisitorMotion.JumpStart, Take("JumpStart").clip);
             var leapLoop = State(VisitorMotion.JumpLoop, Take("JumpLoop").clip);
