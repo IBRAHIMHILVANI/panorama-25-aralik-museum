@@ -4,8 +4,8 @@ Shader "Antep Museum/Flag Cloth"
     // The courtyard's hanging flags in the shared breeze (CourtyardBreeze: _AntepBreeze, _AntepBreezeTime), so they
     // follow the gusts the visitor hears, like the leaves. The generator (CampaignScenes.BuildFlags) writes for every
     // vertex where it sits on its own flag, so the cloth and the emblem sewn on it move as one piece:
-    //   TEXCOORD1  x: 0 on the cable … 1 at the free edge;  y: 0 … 1 across the cloth;  z: the flag's own phase
-    //   TEXCOORD2  the way the flag faces, in object space
+    // TEXCOORD1 x: 0 on the cable … 1 at the free edge; y: 0 … 1 across the cloth; z: the flag's own phase
+    // TEXCOORD2 the way the flag faces, in object space
     Properties
     {
         _BaseColor ("Cloth colour", Color) = (.78, .05, .08, 1)

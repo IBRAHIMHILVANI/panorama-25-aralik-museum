@@ -1,7 +1,7 @@
 // World-space triplanar finish for the museum's untextured architecture.
 // The reconstruction meshes carry no usable UVs, so stone, plaster, timber and
 // metal are projected in metres from a packed finish texture:
-//   RG = tangent normal XY, B = tone variation (0.5 neutral), A = gloss variation (0.5 neutral)
+// RG = tangent normal XY, B = tone variation (0.5 neutral), A = gloss variation (0.5 neutral)
 // Optional (keyword _SURFACE_ALBEDO): an sRGB colour picture of the same tile, projected
 // exactly like the pack, and a projection frame turned about the vertical so slab courses
 // and block joints follow the hall instead of the world axes. Without the keyword the
@@ -10,6 +10,7 @@ Shader "Antep Museum/Surface"
 {
     Properties
     {
+        [Toggle(_VERTEX_TINT)] _VertexTint ("Baked individual colours", Float) = 0
         _BaseColor ("Colour", Color) = (0.7, 0.7, 0.7, 1)
         [NoScaleOffset] _SurfacePack ("Finish pack (RG normal, B tone, A gloss)", 2D) = "gray" {}
         _Tile ("Metres per tile", Float) = 1.6
@@ -78,6 +79,7 @@ Shader "Antep Museum/Surface"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma shader_feature_local _PROJECTION_OBJECT
+            #pragma shader_feature_local _VERTEX_TINT
             #pragma shader_feature_local_fragment _SURFACE_ALBEDO
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
@@ -87,6 +89,9 @@ Shader "Antep Museum/Surface"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+            #if defined(_VERTEX_TINT)
+                half4 color : COLOR;
+            #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -96,6 +101,9 @@ Shader "Antep Museum/Surface"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 half fogFactor : TEXCOORD2;
+            #if defined(_VERTEX_TINT)
+                half3 tint : TEXCOORD5;
+            #endif
             #if defined(_PROJECTION_OBJECT)
                 float3 positionOS : TEXCOORD3;
                 half3 normalOS : TEXCOORD4;
@@ -113,6 +121,9 @@ Shader "Antep Museum/Surface"
                 VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = position.positionCS;
                 output.positionWS = position.positionWS;
+            #if defined(_VERTEX_TINT)
+                output.tint = input.color.rgb;
+            #endif
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.fogFactor = ComputeFogFactor(position.positionCS.z);
             #if defined(_PROJECTION_OBJECT)
@@ -186,6 +197,9 @@ Shader "Antep Museum/Surface"
                 surface.albedo = saturate(_BaseColor.rgb * picture * tone);
             #else
                 surface.albedo = saturate(_BaseColor.rgb * tone);
+            #endif
+            #if defined(_VERTEX_TINT)
+                surface.albedo *= input.tint;
             #endif
                 surface.metallic = _Metallic;
                 surface.smoothness = saturate(_Smoothness + (finish.a - 0.5h) * 2.0h * _GlossVariation);
