@@ -20,7 +20,7 @@ namespace AntepMuseum.Editor
     /// mesh per material and saved under Assets/CampaignStage/Scenery.
     /// Run it after the hall's lighting and finishes are in place.
     /// </summary>
-    internal static class MuseumScenery
+    internal static partial class MuseumScenery
     {
         private const string Folder = "Assets/CampaignStage/Scenery";
         private const string Container = "Scenery";

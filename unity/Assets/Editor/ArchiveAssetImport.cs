@@ -28,6 +28,31 @@ namespace AntepMuseum.Editor
             if (assetPath.StartsWith(MuseumLooks.Surfaces, System.StringComparison.Ordinal))
             {
                 var detail = (TextureImporter)assetImporter;
+                if (assetPath.EndsWith("/alleben-paving.png", System.StringComparison.Ordinal))
+                {
+                    detail.maxTextureSize=1024;
+                    detail.wrapMode=TextureWrapMode.Repeat;
+                    detail.mipmapEnabled=true;
+                    detail.anisoLevel=8;
+                    detail.filterMode=FilterMode.Trilinear;
+                    Handheld(detail,1024,TextureImporterFormat.ASTC_6x6);
+                    return;
+                }
+                bool canopy = assetPath.EndsWith("-canopy.png", System.StringComparison.Ordinal);
+                if (canopy || assetPath.EndsWith("/antep-platform.png", System.StringComparison.Ordinal))
+                {
+                    detail.maxTextureSize = 512;
+                    detail.mipmapEnabled = true;
+                    detail.alphaSource = canopy ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+                    detail.alphaIsTransparency = detail.mipMapsPreserveCoverage = canopy;
+                    detail.alphaTestReferenceValue = .4f;
+                    detail.wrapMode = TextureWrapMode.Clamp;
+                    detail.filterMode = FilterMode.Trilinear;
+                    detail.anisoLevel = 4;
+                    detail.textureCompression = TextureImporterCompression.CompressedHQ;
+                    Handheld(detail, 512, TextureImporterFormat.ASTC_6x6);
+                    return;
+                }
                 if (assetPath.EndsWith("-pack.png", System.StringComparison.Ordinal))
                 {
                     // Data texture for the triplanar surface shader: never colour-managed.
