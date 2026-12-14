@@ -464,11 +464,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e6cb5c1a73c74b2c8d3d3e694641fee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AntepMuseum.MuseumGame
+  filmStills:
+  - {fileID: 2800000, guid: 75d2736a803f748ecaa325d3d7dd1a15, type: 3}
+  - {fileID: 2800000, guid: 8acd536555b3f49c496aacecbc519e6e, type: 3}
+  - {fileID: 2800000, guid: fcfff7cb52dac476ebd07c9125615d0f, type: 3}
+  - {fileID: 2800000, guid: 497d870d86b9d4e438ecc490f329d297, type: 3}
+  - {fileID: 2800000, guid: ec0cdc464860449c995d64f811a9471e, type: 3}
+  - {fileID: 2800000, guid: 764e3344c948c4fd8904168fddf74ba6, type: 3}
+  - {fileID: 2800000, guid: 8389c673808894caba246d3415e4318e, type: 3}
+  sealArt: {fileID: 2800000, guid: 4fd00e8f42cc84889a99a0190cb78507, type: 3}
+  boxMarks:
+  - {fileID: 2800000, guid: 1601bcf2653c44c3192570f832d3f756, type: 3}
+  - {fileID: 2800000, guid: 4fd00e8f42cc84889a99a0190cb78507, type: 3}
+  - {fileID: 2800000, guid: 4f2c9151a69744655b80cf80afb31cc7, type: 3}
   eyes: {fileID: 101202471}
   rig: {fileID: 101202469}
   avatar: {fileID: 928104569}
   sun: {fileID: 220532054}
   routeFile: {fileID: 4900000, guid: 4e9b4af1b7f8d46458d7a98d11edc7ac, type: 3}
+  diary: {fileID: 2800000, guid: b6866e79e3326401b857db4954fe003f, type: 3}
   frontispieces:
   - {fileID: 2800000, guid: 70e9c02a60e7242be96ee204f644ea52, type: 3}
   - {fileID: 2800000, guid: 235dba7b676de41b285edc489493ed3e, type: 3}

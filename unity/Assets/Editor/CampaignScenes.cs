@@ -24,52 +24,119 @@ namespace AntepMuseum.Editor
         [Serializable] private sealed class View { public string id; public float[] position, target; }
         [Serializable] private sealed class Shape { public string name; public bool collision, hidden, temporary; }
 
-        /// <summary>One interactive museum exhibit card site placed in a hall scene.</summary>
-        private readonly struct ExhibitSite
+        /// <summary>
+        /// One row of the table of sites, addressed by <c>(action, number)</c> as the game and <c>Quest.Steps</c> do.
+        /// The rows of the first story are written as the old six-column tuple and convert by themselves. Rows of
+        /// the approved story use the constructors: they carry no words of their own (title and summary are read
+        /// from <see cref="StoryScript"/> when the hall is generated: <see cref="CastWords"/>), may stand at an
+        /// explicit floor point instead of a Layout view, and may say on which side of the viewer their person
+        /// stands instead of leaving it to the parity of the number (<see cref="CastRight"/>, <see cref="CastLeft"/>).
+        /// Who stands at a site is never a column here: it is the row of <c>Quest.Keepers</c> with the same
+        /// <c>(Site, Number)</c> (<see cref="CastKeeperAt"/>).
+        /// </summary>
+        private readonly struct CastSite
         {
             public readonly int room;
+            /// <summary>Id of a Layout view of the room; null when <see cref="floor"/> is given.</summary>
             public readonly string view;
+            public readonly SiteAction action;
             public readonly int number;
+            /// <summary>Null for a row of the approved story: its words come from StoryScript.</summary>
             public readonly string title, detail;
+            /// <summary>Explicit Unity floor point of a site that stands at no Layout view.</summary>
+            public readonly Vector3? floor;
+            /// <summary>0: the person stands on the side the number's parity gives (as before); else CastRight or CastLeft.</summary>
+            public readonly int side;
 
-            public static implicit operator ExhibitSite((int room, string view, int number, string title, string detail) row) =>
-                new ExhibitSite(row.room, row.view, row.number, row.title, row.detail);
-
-            private ExhibitSite(int room, string view, int number, string title, string detail)
+            private CastSite(int room, string view, SiteAction action, int number, string title, string detail, Vector3? floor, int side)
             {
-                this.room = room; this.view = view; this.number = number; this.title = title; this.detail = detail;
+                this.room = room; this.view = view; this.action = action; this.number = number;
+                this.title = title; this.detail = detail; this.floor = floor; this.side = side;
             }
+
+            /// <summary>A site of the approved story at a Layout view.</summary>
+            public CastSite(int room, string view, SiteAction action, int number, int side = 0) : this(room, view, action, number, null, null, null, side) { }
+
+            /// <summary>A site of the approved story at an explicit Unity floor point (no view, so no person).</summary>
+            public CastSite(int room, SiteAction action, int number, Vector3 floor) : this(room, null, action, number, null, null, floor, 0) { }
+
+            public static implicit operator CastSite((int room, string view, SiteAction action, int number, string title, string detail) row) =>
+                new CastSite(row.room, row.view, row.action, row.number, row.title, row.detail, null, 0);
         }
 
-        private static readonly ExhibitSite[] Sites =
+        /// <summary>The person stands on the viewer's right, as an even site number would put them.</summary>
+        private const int CastRight = 1;
+        /// <summary>The person stands on the viewer's left, as an odd site number would put them.</summary>
+        private const int CastLeft = -1;
+
+        /// <summary>
+        /// The panel "Upper_Socioeconomic_Display" of Room02.glb (upper ring, feet 0): its face is a quad centred on
+        /// Unity (-35.41, 1.80, -18.46) whose normal is (0.22, 0, 0.97), toward the walked ring. The reader stands
+        /// 1.5 m in front of it; nearest route sample #3809 (hall 2), 1.84 m away.
+        /// </summary>
+        private static readonly Vector3 CastSchools = new Vector3(-35.08f, 0f, -17.00f);
+
+        /// <summary>
+        /// The quotation wall "Lower_City_Exhibit_7" of Room02.glb hangs in the map hall (lower storey, feet -4.20):
+        /// face centred on Unity (-27.76, -2.49, -17.46), normal (-0.48, 0, 0.87), toward the route. The reader stands
+        /// 1.5 m in front of it, where the route already counts the visitor in hall 3 (nearest sample #4865 of hall 3,
+        /// 3.76 m; nearest hall-2 sample #4613, 9.38 m). The site is therefore generated with room 3, in scene 03.
+        /// </summary>
+        private static readonly Vector3 CastQuote = new Vector3(-28.48f, -4.20f, -16.16f);
+
+        private static readonly CastSite[] Sites =
         {
-            (0, "station", 0, "Bir şehir, bir hat", "Bugünkü 15 Temmuz durağına ait görüntüler, üç boyutlu modelin başlangıç noktasıdır. Tramvayın rengi ve gövdesi PT8 örneğinden uyarlandı."),
-            (1, "courtyard", 1, "Müzenin avlusu", "Sergi rotası avludan başlar. Bu çağdaş mekân, Antep savunmasının anlatıldığı tarihî sahnelerden ayrıdır."),
-            (2, "timeline", 2, "Zaman çizgisi", "Şehrin savunması ve 25 Aralık 1921 birbirinden ayrı dönüm noktalarıdır. Müzedeki kronoloji, bu olayları kendi bağlamında sunar."),
-            (2, "legend", 3, "Harita anahtarı", "Zemin haritasındaki simgeler, farklı yer ve olayları birbirinden ayırmaya yardımcı olur."),
-            (2, "redif", 24, "Redif Deposu", "Gaziantep savunma tarihinin kurumsal bellek noktalarından biri olan Redif Deposu anlatımı."),
-            (8, "cinemaseats", 4, "Sinevizyon salonu", "Müzenin görsel anlatı bölümü, sergi nesneleri ile büyük panorama arasında bağ kurar."),
-            (3, "relief", 5, "Şehrin kabartması", "Kabartma model, sokak dokusunun ve kentin yükseltilerinin bir arada okunmasına yardım eder."),
-            (3, "hats", 6, "Başlıklar", "Başlıkların farklı biçimleri, müzenin giyim ve gündelik yaşam bölümünde görülebilir."),
-            (3, "womenswear", 7, "Gündelik giysiler", "Giysiler, kent yaşamına ilişkin ayrı bir tanıklık sunar. Modeldeki ayrıntılar sergi fotoğraflarından uyarlanmıştır."),
-            (3, "menswear", 8, "Sergi mankenleri", "Bu bölümde giysi biçimleri ve katmanları sergilenir."),
-            (3, "archivecases", 9, "Belge masaları", "Belge masaları ve vitrinler, ziyaretçinin sergiyi yakından ve sırayla incelemesine imkân verir."),
-            (3, "archives", 25, "Güney Cephesi", "Arşiv salonundaki belgeler, Güney Cephesi kronolojisini dönem kayıtlarıyla belgeler."),
-            (4, "stonepanels", 10, "Taş geçidin dokusu", "Kastel bölümü taş mimariyi ve suyla ilişkili mekânların önemini hatırlatır."),
-            (4, "portraits", 11, "Portreler", "Sergideki portreler şehir tarihinin farklı tanıklarını bir araya getirir."),
-            (4, "redroom", 26, "Şahin Bey", "Kırmızı salondaki belge ve görseller, Şahin Bey ve Elmalı Köprüsü savunmasını aktarır."),
-            (5, "paintings", 12, "Resim galerisi", "Resimler tarihî anlatıların görsel yorumlarıdır; sahnelerin birer fotoğraf kaydı değildir."),
-            (5, "council", 13, "Topluluk ve karar", "Galeri, şehir savunmasını yalnızca cephedeki olaylar üzerinden anlatmaz."),
-            (5, "writingdesk", 14, "Yazı masası", "Mobilya ve yazı gereçleri, gündelik yaşamın sürekliliğini düşünmeye davet eder."),
-            (5, "history", 15, "Hatırlama", "Görsel bir kompozisyon ile arşiv belgesini ayrı kanıt türleri olarak okumak gerekir."),
-            (6, "dioramas", 16, "Diorama nedir?", "Üç boyutlu sergi sahneleri, ayrı mekânları bir araya getirerek günlük yaşamı canlandırır."),
-            (6, "projection", 17, "Yardım ve dayanışma", "Canlandırmalar, ulaşım ve yardımın şehir üzerindeki etkisini görselleştirir."),
-            (6, "community", 18, "Atölye düzeni", "Araçlar ve tezgâhlar üreten insanların mekânı nasıl kullandığını gösterir."),
-            (7, "rooftops", 19, "Dairesel görünüm", "Üst halka, zemindeki üç boyutlu nesnelerle resmedilmiş ufku aynı görüşte birleştirir."),
-            (7, "hospital", 20, "Sağlık bölümünün izi", "Panorama yardım ve bakım için ayrılan mekânları da gösterir."),
-            (7, "wagon", 21, "Arabalar ve yükler", "Yakındaki nesneler, panoramanın resim yüzeyine doğru yerleştirilmiş üç boyutlu katmanlardır."),
-            (7, "canopydetail", 22, "Gölge ve kumaş", "Canlandırmada kumaş ve ahşap gibi gündelik malzemelerin izleri görünür."),
-            (7, "medical", 23, "Serginin çevresi", "Üst yürüyüş halkası ziyaretçiyi şehrin farklı yönlerine bakmaya davet eder.")
+            (0,"station",SiteAction.Exhibit,0,"Bir şehir, bir hat","Bugünkü 15 Temmuz durağına ait görüntüler, üç boyutlu modelin başlangıç noktasıdır. Tramvayın rengi ve gövdesi PT8 örneğinden uyarlandı."),
+            (1,"courtyard",SiteAction.Exhibit,1,"Müzenin avlusu","Sergi rotası avludan başlar. Bu çağdaş mekân, Antep savunmasının anlatıldığı tarihî sahnelerden ayrıdır."),
+            // Keeper 0, Nermin, under the portal canopy (team spot 1.54, 9.61).
+            new CastSite(1, "portal", SiteAction.Keeper, 0),
+            // Moved from "mapdetail" to the balcony rail of the upper ring; Zeliha stands at it (team spot 25.50, 9.19).
+            (2,"atrium",SiteAction.Map,0,"Mahallelerin izi","Arşivde bulduğun tarifleri kullan ve defterdeki yolu yeniden kur."),
+            (2,"timeline",SiteAction.Exhibit,2,"Zaman çizgisi","Şehrin savunması ve 25 Aralık 1921 birbirinden ayrı dönüm noktalarıdır. Müzedeki kronoloji, bu olayları kendi bağlamında sunar."),
+            (2,"legend",SiteAction.Exhibit,3,"Harita anahtarı","Zemin haritasındaki simgeler, farklı yer ve olayları birbirinden ayırmaya yardımcı olur."),
+            // Keeper 1, Nuri, on the floor map (team spot 34.15, 2.30). Number 1 is odd and would mirror him to the
+            // other side of the view; the side column keeps him on the spot the team measured.
+            new CastSite(2, "maphall", SiteAction.Keeper, 1, CastRight),
+            new CastSite(2, "redif", SiteAction.Exhibit, 24),
+            new CastSite(2, SiteAction.Spot, (int)SpotId.Schools, CastSchools),
+            (8,"cinema",SiteAction.Diary,0,"Kayıp sayfa","Perdenin önündeki sırada bir defter duruyor. Sayfalarından biri eksik."),
+            (8,"cinemaseats",SiteAction.Exhibit,4,"Sinevizyon salonu","Müzenin görsel anlatı bölümü, sergi nesneleri ile büyük panorama arasında bağ kurar."),
+            (3,"documents",SiteAction.Clue,0,"Arşivin tanığı","“Önce çeşme işaretini bul. Köprü ancak ondan sonra gelir.”"),
+            (3,"archivecases",SiteAction.Clue,1,"Bir masanın hafızası","“Köprüden sonra meydana ulaş. Çıkmaz sokak bu yolun parçası değil.”"),
+            (3,"uniforms",SiteAction.Clue,2,"Kumaşların anlattığı","“Meydandan sonra eve dön. Defterin son işareti evdir.”"),
+            (3,"relief",SiteAction.Exhibit,5,"Şehrin kabartması","Kabartma model, sokak dokusunun ve kentin yükseltilerinin bir arada okunmasına yardım eder."),
+            (3,"hats",SiteAction.Exhibit,6,"Başlıklar","Başlıkların farklı biçimleri, müzenin giyim ve gündelik yaşam bölümünde görülebilir."),
+            (3,"womenswear",SiteAction.Exhibit,7,"Gündelik giysiler","Giysiler, kent yaşamına ilişkin ayrı bir tanıklık sunar. Oyun modelindeki ayrıntılar sergi fotoğraflarından uyarlanmıştır."),
+            (3,"menswear",SiteAction.Exhibit,8,"Sergi mankenleri","Bu bölümde giysi biçimleri ve katmanları sergilenir. Bunlar belirli bir kişiye ait dijital portreler değildir."),
+            (3,"archivecases",SiteAction.Exhibit,9,"Belge masaları","Belge masaları ve vitrinler, ziyaretçinin sergiyi yakından ve sırayla incelemesine imkân verir."),
+            new CastSite(3, "archives", SiteAction.Exhibit, 25),
+            // The quotation wall hangs in the map hall, but a reader there is counted in hall 3 by the route.
+            new CastSite(3, SiteAction.Spot, (int)SpotId.Quote, CastQuote),
+            // Moved from "kastel" to the Kastel floor in front of the second alcove (Quest.StoneRoom, #6250).
+            (4,"stonepanels",SiteAction.Water,0,"Suyun izi","Taş geçitte su üç vanadan geçiyor. Akışı çizime göre düzenle."),
+            (4,"typewriter",SiteAction.Telegram,0,"İki telgraf şeridi","İki şeridi defterinde birleştir ve mesajı gönder."),
+            // Keeper 2, Gulsum, beside the correspondence desk (team spot -12.79, 62.27).
+            new CastSite(4, "kiosk", SiteAction.Keeper, 2),
+            new CastSite(4, "kastelstairs", SiteAction.Spot, (int)SpotId.StonePlaque),
+            new CastSite(4, "redroom", SiteAction.Exhibit, 26),
+            (4,"stonepanels",SiteAction.Exhibit,10,"Taş geçidin dokusu","Kastel bölümü taş mimariyi ve suyla ilişkili mekânların önemini hatırlatır."),
+            (4,"portraits",SiteAction.Exhibit,11,"Portreler","Sergideki portreler şehir tarihinin farklı tanıklarını bir araya getirir."),
+            (5,"paintings",SiteAction.Exhibit,12,"Resim galerisi","Resimler tarihî anlatıların görsel yorumlarıdır; sahnelerin birer fotoğraf kaydı değildir."),
+            (5,"council",SiteAction.Exhibit,13,"Topluluk ve karar","Galeri, şehir savunmasını yalnızca cephedeki olaylar üzerinden anlatmaz."),
+            (5,"writingdesk",SiteAction.Exhibit,14,"Yazı masası","Mobilya ve yazı gereçleri, gündelik yaşamın sürekliliğini düşünmeye davet eder."),
+            (5,"history",SiteAction.Exhibit,15,"Hatırlama","Görsel bir kompozisyon ile arşiv belgesini ayrı kanıt türleri olarak okumak gerekir."),
+            (6,"community",SiteAction.Supply,0,"Atölye","Altı kasayı işaretli raflara yerleştir."),
+            (6,"defence",SiteAction.Supply,1,"Ulaşım arabası","Arabaya gidecek üç yükü doğru bölmelere yerleştir."),
+            (6,"ruin",SiteAction.Supply,2,"Sahra hastanesi","Su, sargı ve battaniyeyi istenen yere ulaştır."),
+            (6,"dioramas",SiteAction.Exhibit,16,"Diorama nedir?","Üç boyutlu sergi sahneleri, ayrı mekânları bir araya getirerek günlük yaşamı canlandırır."),
+            (6,"projection",SiteAction.Exhibit,17,"Yardım ve dayanışma","Canlandırmalar, ulaşım ve yardımın şehir üzerindeki etkisini görselleştirir."),
+            (6,"community",SiteAction.Exhibit,18,"Atölye düzeni","Araçlar ve tezgâhlar üreten insanların mekânı nasıl kullandığını gösterir."),
+            (7,"panorama",SiteAction.Panorama,0,"Dört yön, bir şehir","Panoramaya bak ve mahalleler arasında yardım paylaştır. Canlandırmayı tamamla; sonra tarihî son sözü oku."),
+            (7,"rooftops",SiteAction.Exhibit,19,"Dairesel görünüm","Üst halka, zemindeki üç boyutlu nesnelerle resmedilmiş ufku aynı görüşte birleştirir."),
+            (7,"hospital",SiteAction.Exhibit,20,"Sağlık bölümünün izi","Panorama yardım ve bakım için ayrılan mekânları da gösterir."),
+            (7,"wagon",SiteAction.Exhibit,21,"Arabalar ve yükler","Yakındaki nesneler, panoramanın resim yüzeyine doğru yerleştirilmiş üç boyutlu katmanlardır."),
+            (7,"canopydetail",SiteAction.Exhibit,22,"Gölge ve kumaş","Canlandırmada kumaş ve ahşap gibi gündelik malzemelerin izleri görünür."),
+            (7,"medical",SiteAction.Exhibit,23,"Serginin çevresi","Üst yürüyüş halkası ziyaretçiyi şehrin farklı yönlerine bakmaya davet eder.")
         };
 
         public static void Generate()
@@ -83,14 +150,17 @@ namespace AntepMuseum.Editor
             LookRig.ConfigurePipeline();
             ExhibitPictures.Begin();
             for (int i = 0; i < 9; i++) GenerateRoom(catalog.rooms[i], catalog.tram);
+            // A cut that found no surface means a renamed model part: say so instead of showing the old blur.
             if (ExhibitPictures.Placed < ExhibitPictures.Listed)
                 throw new InvalidDataException($"Only {ExhibitPictures.Placed} of {ExhibitPictures.Listed} exhibit pictures found their surface.");
             Debug.Log($"Museum exhibits: {ExhibitPictures.Placed} surfaces show their own picture from the camera originals.");
+            // Story props that need two halls at once (a gate's jambs are walls of both halls that bound its opening).
+            FitStoryProps();
             GenerateMain();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scenes + "/Memory.unity", true) }
                 .Concat(Enumerable.Range(0, 9).Select(i => new EditorBuildSettingsScene(ScenePath(i), true))).ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log("Museum tour: persistent scene and 9 playable hall scenes generated.");
+            Debug.Log("Museum campaign: persistent scene and 9 playable room scenes generated.");
         }
 
         private static MuseumRoute walk;
@@ -103,57 +173,6 @@ namespace AntepMuseum.Editor
             return walk;
         }
 
-        /// <summary>
-        /// The site fence around the forecourt is four straight invisible walls. The visitor's
-        /// route enters the site through one and leaves into the building through another, so
-        /// each wall the route crosses is rebuilt as two spans with a doorway where it passes.
-        /// </summary>
-        private static void OpenBoundaries(Transform root)
-        {
-            var route = Walk();
-            const float half = 1.8f;
-            foreach (var wall in root.GetComponentsInChildren<MeshCollider>(true))
-            {
-                if (!wall.name.StartsWith("NAV_Boundary_", StringComparison.Ordinal) || !wall.enabled) continue;
-                var b = wall.bounds;
-                bool alongX = b.size.x > b.size.z;
-                float plane = alongX ? b.center.z : b.center.x;
-                float low = alongX ? b.min.x : b.min.z, high = alongX ? b.max.x : b.max.z;
-                var crossings = new List<float>();
-                for (int i = 0; i + 1 < route.samples.Length; i++)
-                {
-                    Vector3 p = route.samples[i].Eye, q = route.samples[i + 1].Eye;
-                    float feet = p.y - route.eyeHeight;
-                    if (feet > b.max.y || feet + 1.8f < b.min.y) continue;
-                    float before = (alongX ? p.z : p.x) - plane, after = (alongX ? q.z : q.x) - plane;
-                    if (before * after > 0 || before == after) continue;
-                    float t = before / (before - after);
-                    float along = Mathf.Lerp(alongX ? p.x : p.z, alongX ? q.x : q.z, t);
-                    if (along < low || along > high) continue;
-                    if (!crossings.Any(c => Mathf.Abs(c - along) < half)) crossings.Add(along);
-                }
-                if (crossings.Count == 0) continue;
-                crossings.Sort();
-                wall.enabled = false;
-                float from = low;
-                int span = 0;
-                void Span(float start, float end)
-                {
-                    if (end - start < .2f) return;
-                    var piece = new GameObject($"{wall.name} span {++span}", typeof(BoxCollider));
-                    piece.transform.position = alongX
-                        ? new Vector3((start + end) * .5f, b.center.y, b.center.z)
-                        : new Vector3(b.center.x, b.center.y, (start + end) * .5f);
-                    piece.GetComponent<BoxCollider>().size = alongX
-                        ? new Vector3(end - start, b.size.y, Mathf.Max(.1f, b.size.z))
-                        : new Vector3(Mathf.Max(.1f, b.size.x), b.size.y, end - start);
-                }
-                foreach (float crossing in crossings) { Span(from, crossing - half); from = crossing + half; }
-                Span(from, high);
-                Debug.Log($"Museum site fence: {wall.name} opened at {crossings.Count} route crossing(s).");
-            }
-        }
-
         private static Layout Load()
         {
             var file = AssetDatabase.LoadAssetAtPath<TextAsset>(Assets + "/Layout.json");
@@ -161,8 +180,13 @@ namespace AntepMuseum.Editor
             return JsonUtility.FromJson<Layout>(file.text);
         }
 
-        // Hall 7 foreground prop alignment: rotates four foreground props around the panorama
-        // ring axis so each aligns accurately with its corresponding painted mural sector.
+        // EXHIBITS INSTALL 22 Nov: hall 7's canvas now hangs in its true order (Assets/Art/Exhibits/Enhanced/07,
+        // design notes). Four 3D props stood before their painted places only
+        // on the old mirrored ring, so each is turned about the ring's axis to its bearing mirrored about the tank's
+        // (53 deg): to = 106 - from, in glTF degrees as the report measures them (from = centre of the prop's footprint).
+        // The well's mirrored bearing (-30.8) lies inside the hospital group (-43 to -13), so it stands at the nearest
+        // clear bearing beyond it, beside the painted ox cart. Radius, height and facing toward the centre are kept;
+        // the model file is not touched. The tank and the trench timbers already fit and stay.
         private static readonly (string prop, string[] parts, float was, float goes)[] PanoramaProps =
         {
             ("howitzer", new[] { "Battle_Panorama_Cannon_" }, 95.8f, 10.2f),
@@ -281,26 +305,41 @@ namespace AntepMuseum.Editor
             if (info.id <= 1) BuildFlags(root.transform, filters, info.id);
             SealMeshes(root.transform, info.id);
             Physics.SyncTransforms();
-            OpenBoundaries(root.transform);
+            // No invisible rectangular site fence. Perimeter follows the modelled facade.
+            foreach(var col in root.GetComponentsInChildren<Collider>(true))
+                if(col.name.StartsWith("NAV_Boundary_Site_"))col.enabled=false;
             Physics.SyncTransforms();
             foreach (var item in Sites.Where(x => x.room == info.id))
             {
-                var v = info.views.Single(x => x.id == item.view);
-                Vector3 floor = MuseumRoute.Convert(v.position) - Vector3.up * 1.65f;
-                var obj = new GameObject(item.title, typeof(MuseumSite));
+                var (title, detail) = CastWords(item);
+                Vector3 floor, forward = Vector3.zero;
+                if (item.floor is Vector3 point) floor = point;
+                else
+                {
+                    var v = info.views.Single(x => x.id == item.view);
+                    floor = MuseumRoute.Convert(v.position) - Vector3.up * 1.65f;
+                    forward = MuseumRoute.Convert(v.target) - MuseumRoute.Convert(v.position);
+                }
+                var obj = new GameObject(title, typeof(MuseumSite));
                 obj.transform.position = floor;
                 var site = obj.GetComponent<MuseumSite>();
-                site.room = info.id; site.action = SiteAction.Exhibit; site.number = item.number;
-                site.title = item.title; site.summary = item.detail;
+                site.room = info.id; site.action = item.action; site.number = item.number;
+                site.title = title; site.summary = detail;
+                // Whoever Quest.Keepers puts at this (action, number) is placed here; nobody else.
+                if (CastKeeperAt(item.action, item.number) >= 0) PlaceGuide(site, floor, forward);
             }
+            // Gates, boxes, plaques and lamps of the approved story: after the people, so no prop can take a guide's place.
+            BuildStoryProps(root.transform, info);
             Physics.SyncTransforms();
+            // Every site of the hall, also the ones the props created, gets its route sample and its hall from the route.
             StampSites(scene, info);
             // The finish of the hall: gallery lamps and shadows, set dressing, then the
             // hall's own surroundings captured for glossy reflections.
             LookRig.DressRoom(root.transform, info.id);
             MuseumScenery.Dress(root.transform, info.id);
+            if (info.id <= 1) MuseumScenery.Arrival(root.transform, info.id);
             LookRig.CaptureReflection(root.transform, info.id);
-            // LIFE 25 Nov 2026: the visitors of today who stroll through the hall. After the reflections, so nobody is caught in a mirror standing still.
+            // the visitors of today who stroll through the hall. After the reflections, so nobody is caught in a mirror standing still.
             BuildStrollers(scene, info.id);
             foreach (var ceiling in overhead) ceiling.enabled = true;
             EditorSceneManager.SaveScene(scene, ScenePath(info.id));
@@ -308,7 +347,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// MOVE 25 Nov 2026. The walls that line a stair flight. A mesh collider stops the visitor's capsule only from the side
+        /// The walls that line a stair flight. A mesh collider stops the visitor's capsule only from the side
         /// its faces look to; the panorama stair's curved outer wall faces away from the stair, so a visitor pressing outward
         /// in the curve walked through it and dropped beside the stair, under the flight (Assets/Editor/MoveProbe.cs, "stair":
         /// every run from the inner side of the flight at #7820 ended outside the enclosure, 1.3 to 1.5 m down). These
@@ -343,7 +382,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// Double-sided stair lining colliders ensure capsule containment on curved flights. A drawn ceiling or the drawn
+        /// A drawn ceiling or the drawn
         /// underside of a stair flight that the layout gives no collision: the shoulder camera's boom is stopped only by
         /// colliders, so on the panorama stair it rose straight through Panorama_Stair_Ceiling and showed the top of the
         /// stair's enclosure instead of the visitor (Assets/Editor/MoveProbe.cs, "view": 167 of 755 frames). Such a surface
@@ -387,7 +426,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// SEAM, body owned by the cast workstream. Called once per hall after BuildStoryProps: for every
+        /// SEAM, body owned by the module. Called once per hall after BuildStoryProps: for every
         /// MuseumSite in the scene (sites are scene roots, not children of the hall root) set
         /// MuseumSite.sample to the nearest route sample on the site's own storey. A story site whose
         /// sample is counted in another hall than MuseumSite.room would never be offered (SelectSite
@@ -432,6 +471,132 @@ namespace AntepMuseum.Editor
             }
             Debug.Log($"Museum {info.id}: {sites.Length} sites stamped with their route sample" +
                 (elsewhere > 0 ? $", {elsewhere} exhibit card(s) counted in another hall." : "; each is counted in its own hall."));
+        }
+
+        private static void PlaceGuide(MuseumSite site, Vector3 floor, Vector3 forward)
+        {
+            int keeper = CastKeeperAt(site.action, site.number);
+            if (keeper < 0) throw new InvalidDataException($"Cast: Quest.Keepers names nobody for {site.action} {site.number} (\"{site.title}\").");
+            int role = Quest.Keepers[keeper].Role;
+            forward.y = 0;
+            if (forward.sqrMagnitude < 1e-6f) throw new InvalidDataException($"Cast: {site.action} {site.number} has no view to face, so no side to stand on.");
+            forward.Normalize();
+            var side = Vector3.Cross(Vector3.up, forward) * CastSideOf(site);
+            Vector3[] positions =
+            {
+                1.15f * side + .8f * forward, -1.15f * side + .8f * forward,
+                1.45f * side - .25f * forward, -1.45f * side - .25f * forward,
+                .8f * side - .95f * forward, -.8f * side - .95f * forward,
+                1.65f * forward, -1.65f * forward
+            };
+            for (int candidate = 0; candidate < positions.Length; candidate++)
+            {
+                var offset = positions[candidate];
+                var origin = floor + offset;
+                if (!Physics.Raycast(origin + .35f * Vector3.up, Vector3.down, out var hit, .90f) || hit.normal.y < .82f) continue;
+                Vector3 point = hit.point;
+                if (Physics.CheckCapsule(point + .34f * Vector3.up, point + 1.49f * Vector3.up, .27f)) continue;
+                if (OnWalk(point, .95f)) continue;      // a guide must not stand in the visitor's way
+                if (Physics.Linecast(floor + 1.36f * Vector3.up, point + 1.36f * Vector3.up)) continue;
+                var anchor = new GameObject("Guide position").transform;
+                anchor.SetParent(site.transform);
+                anchor.SetPositionAndRotation(point + Vector3.up * .015f, Quaternion.LookRotation(-offset.normalized, Vector3.up));
+                site.guide = VisitorSetup.AddGuide(anchor, role);
+                CastKeep(site, keeper);
+                CastReport(site, keeper, role, anchor.position, candidate);
+                return;
+            }
+            throw new InvalidDataException("No clear standing area for " + site.title);
+        }
+
+        /// <summary>
+        /// The <see cref="KeeperId"/> who stands at the site <paramref name="action"/> <paramref name="number"/>, read from
+        /// <c>Quest.Keepers</c>; -1 when nobody does. A keeper whose site is <see cref="SiteAction.Arrive"/> (young Halil)
+        /// stands at no site.
+        /// </summary>
+        private static int CastKeeperAt(SiteAction action, int number)
+        {
+            if (action == SiteAction.Arrive) return -1;
+            foreach (var person in Quest.Keepers)
+                if (person.Site == action && person.Number == number) return (int)person.Id;
+            return -1;
+        }
+
+        /// <summary>
+        /// +1 when the person of <paramref name="site"/> stands on the viewer's right, -1 on the left: the side column of
+        /// the site's row when it has one, otherwise the parity of the number, as every guide stood before the column.
+        /// </summary>
+        private static int CastSideOf(MuseumSite site)
+        {
+            foreach (var row in Sites)
+                if (row.room == site.room && row.action == site.action && row.number == site.number && row.side != 0) return row.side;
+            return site.number % 2 == 0 ? CastRight : CastLeft;
+        }
+
+        /// <summary>Marks who stands at the site: <see cref="MuseumSite.keeper"/> and a <see cref="MuseumKeeper"/> whose figure is the guide.
+        /// Its lamp, flame and plate are left empty here: the module gives the flame and the plate.</summary>
+        private static void CastKeep(MuseumSite site, int keeper)
+        {
+            site.keeper = keeper;
+            var mark = site.GetComponent<MuseumKeeper>();
+            if (!mark) mark = site.gameObject.AddComponent<MuseumKeeper>();
+            mark.keeper = keeper;
+            mark.figure = site.guide.gameObject;
+        }
+
+        /// <summary>
+        /// Where the team measured each person, Unity (x, z), indexed by <see cref="KeeperId"/> (design layout x, y become
+        /// Unity -x, -y). For the six people of the first story this is also the place they stood before the approved
+        /// story. NaN: young Halil, who stands at no site.
+        /// </summary>
+        private static readonly Vector2[] CastSpots =
+        {
+            new Vector2(-1.54f, -9.61f),    // Nermin, under the portal canopy
+            new Vector2(-34.15f, -2.30f),   // Nuri, on the floor map
+            new Vector2(-25.50f, -9.19f),   // Zeliha, at the balcony rail
+            new Vector2(-34.48f, -33.16f),  // Bekir (the Clue 0 guide of today)
+            new Vector2(-32.72f, -39.67f),  // Sabri (the Clue 1 guide of today)
+            new Vector2(-30.45f, -43.39f),  // Hanife (the Clue 2 guide of today)
+            new Vector2(12.79f, -62.27f),   // Gulsum, beside the correspondence desk
+            new Vector2(39.29f, -39.68f),   // Meryem (the Supply 1 guide of today)
+            new Vector2(36.88f, -44.41f),   // Yusuf (the Supply 0 guide of today)
+            new Vector2(40.47f, -37.00f),   // Hasan (the Supply 2 guide of today)
+            new Vector2(float.NaN, float.NaN)
+        };
+
+        /// <summary>One line per person in the generation log: who, which role, where, and how far from the measured spot.</summary>
+        private static void CastReport(MuseumSite site, int keeper, int role, Vector3 at, int candidate)
+        {
+            var spot = keeper < CastSpots.Length ? CastSpots[keeper] : new Vector2(float.NaN, float.NaN);
+            float off = Vector2.Distance(spot, new Vector2(at.x, at.z));
+            string line = $"Cast: {site.action} {site.number} {(KeeperId)keeper} (role {role}) stands at ({at.x:F2}, {at.y:F2}, {at.z:F2}), " +
+                $"candidate {candidate}, {(float.IsNaN(off) ? "no measured spot" : $"{off:F2} m from the measured spot")}.";
+            if (off > 1f) Debug.LogWarning(line + " That is more than 1 m: look at this place.");
+            else Debug.Log(line);
+        }
+
+        /// <summary>
+        /// Title and summary of a site. A row of the first story keeps its own words. A row of the approved story reads
+        /// them from StoryScript: a person's site the keeper's name, a Spot its button label and card body, an exhibit
+        /// card its entry of <c>StoryScript.Cards</c> when listed, else the placeholder mark.
+        /// </summary>
+        private static (string title, string detail) CastWords(CastSite row)
+        {
+            if (row.title != null) return (row.title, row.detail ?? "");
+            int keeper = CastKeeperAt(row.action, row.number);
+            if (keeper >= 0) return (StoryScript.Keepers[keeper].Name, "");
+            switch (row.action)
+            {
+                case SiteAction.Spot:
+                    var spot = StoryScript.Spots[row.number];
+                    return (spot.Label, spot.Body ?? "");
+                case SiteAction.Exhibit:
+                    foreach (var card in StoryScript.Cards)
+                        if (card.number == row.number) return (card.title, card.body);
+                    return (StoryScript.Todo, StoryScript.Todo);
+                default:
+                    return (StoryScript.Todo, "");
+            }
         }
 
         /// <summary>True when a point lies within <paramref name="reach"/> metres of the walking route on the same floor.</summary>
@@ -481,7 +646,7 @@ namespace AntepMuseum.Editor
             else if (mural)
             {
                 result.DisableKeyword("_EMISSION");
-                // REPAIR 25 Nov 2026: the panorama hall is exposed brighter for its walkway and foreground; the painting gives the gain back.
+                // the panorama hall is exposed brighter for its walkway and foreground; the painting gives the gain back.
                 // A material colour is stored in sRGB; the share is linear light, as the exposure is.
                 float share = MuseumAtmosphere.PanoramaCanvasShare;
                 result.SetColor("_BaseColor", new Color(share, share, share, 1f).gamma);
@@ -663,8 +828,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// Generates UV wind-phase attributes for animated courtyard flags.
-        /// The hanging flags of a hall ("…Flag_Cloth…" and the "…Flag_Emblem…" sewn on them) are one mesh each. Every
+        ///         /// The hanging flags of a hall ("…Flag_Cloth…" and the "…Flag_Emblem…" sewn on them) are one mesh each. Every
         /// vertex is told where it sits on its own flag (how far below the cable, how far across, the flag's phase and
         /// facing), and both get the flag material, whose vertex stage waves them in the courtyard breeze. The emblem
         /// takes its numbers from the flag it lies on, so cloth and emblem move as one piece.
@@ -795,22 +959,27 @@ namespace AntepMuseum.Editor
             rig.Configure(owner.transform, visitor.GetComponentsInChildren<SkinnedMeshRenderer>(true));
             owner.GetComponent<MuseumGame>().Configure(eyes, rig, visitor, sun,
                 AssetDatabase.LoadAssetAtPath<TextAsset>(Assets + "/Route.json"),
+                AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Story/diary.jpg"),
                 Enumerable.Range(0, 9).Select(i => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Story/Room{i:00}.jpg")).ToArray());
+            ConfigureStoryArt(owner.GetComponent<MuseumGame>());
+            // Daylight, sky, colour grade and camera post-processing; then the outdoor mood
+            // as the saved default so the title screen opens correctly lit.
             LookRig.DressMain();
             MuseumAtmosphere.Apply(0, sun, eyes);
             EditorSceneManager.SaveScene(scene, Scenes + "/Memory.unity");
         }
 
         public static void BuildMac() => Build(BuildTarget.StandaloneOSX, "Builds/Campaign/macOS/Antep Museum.app");
-        /// <summary>INTEGRATOR: the same player for the showcase and the walk test, kept apart from the release build (ANTEP_APP in Tools/Review).</summary>
+        /// <summary>integration step: the same player for the showcase and the walk test, kept apart from the release build (ANTEP_APP in Tools/Review).</summary>
         public static void BuildMacReview() => Build(BuildTarget.StandaloneOSX, "Builds/Review/macOS/Antep Museum.app");
         public static void BuildIos() => Build(BuildTarget.iOS, "Builds/Campaign/iOS");
         public static void BuildAndroid() => Build(BuildTarget.Android, "Builds/Campaign/Android/AntepMuseum.apk");
         /// <summary>
-        /// TOUR EDITION 26 Nov 2026: the museum visit alone (MuseumEdition.TourOnly), compiled in with ANTEP_TOUR for this
+        /// the museum visit alone (MuseumEdition.TourOnly), compiled in with ANTEP_TOUR for this
         /// build only and kept apart from the campaign builds. The project's own defines are not touched.
         /// </summary>
         public static void BuildMacTour() => Build(BuildTarget.StandaloneOSX, "Builds/Tour/macOS/Antep Museum Tour.app", "ANTEP_TOUR");
+        public static void BuildAndroidTour() => Build(BuildTarget.Android, "Builds/Tour/Android/Antep_Museum_Tour_Android.apk", "ANTEP_TOUR");
         private static void Build(BuildTarget target, string path, params string[] defines)
         {
             if (!File.Exists(Scenes + "/Memory.unity")) Generate();
@@ -826,7 +995,7 @@ namespace AntepMuseum.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             // PHONE BUILDS 24 Nov: phones skin the generated people with compute shaders (Metal, Vulkan);
             // the setting is one value for the whole project, so it is switched for the phone build only
-            // and put back, and the Mac player keeps CPU skinning. Restored after build completion.
+            // and put back, and the Mac player keeps CPU skinning. design notes
             var deformation = PlayerSettings.meshDeformation;
             if (target == BuildTarget.iOS || target == BuildTarget.Android) PlayerSettings.meshDeformation = MeshDeformation.GPU;
             Debug.Log($"Antep campaign {target}: mesh deformation {PlayerSettings.meshDeformation} for this build (project value {deformation}).");
@@ -857,10 +1026,11 @@ namespace AntepMuseum.Editor
                 .Select(a => a.GetType("UnityEditor.Android.AndroidExternalToolsSettings"))
                 .FirstOrDefault(t => t != null)
                 ?? throw new InvalidOperationException("Android Build Support must be installed in Unity.");
-            var sdk = Environment.GetEnvironmentVariable("ANTEP_ANDROID_SDK") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT") ?? Environment.GetEnvironmentVariable("ANDROID_HOME");
-            var jdk = Environment.GetEnvironmentVariable("ANTEP_ANDROID_JDK") ?? Environment.GetEnvironmentVariable("JAVA_HOME");
-            if (string.IsNullOrEmpty(sdk) || string.IsNullOrEmpty(jdk)) return;
-            var ndk = Environment.GetEnvironmentVariable("ANTEP_ANDROID_NDK") ?? Path.Combine(sdk, "ndk/27.2.12479018");
+            var sdk = Environment.GetEnvironmentVariable("ANTEP_ANDROID_SDK");
+            if (string.IsNullOrEmpty(sdk)) sdk = Environment.GetEnvironmentVariable("ANDROID_HOME") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT");
+            var jdk = Environment.GetEnvironmentVariable("ANTEP_ANDROID_JDK");
+            if (string.IsNullOrEmpty(jdk)) jdk = "/Applications/Android Studio.app/Contents/jbr/Contents/Home";
+            var ndk = Path.Combine(sdk, "ndk/27.2.12479018");
             foreach (var entry in new[] { ("sdkRootPath", sdk), ("ndkRootPath", ndk), ("jdkRootPath", jdk) })
             {
                 if (!Directory.Exists(entry.Item2)) throw new DirectoryNotFoundException(entry.Item2);
