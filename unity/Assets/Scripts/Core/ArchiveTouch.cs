@@ -65,7 +65,7 @@ namespace AntepMuseum
         public Vector2 Thumb { get; private set; }
 
         /// <summary>
-        /// Stick only: <see cref="Thumb"/> at the moment this finger came down. REPAIR 25 Nov 2026 (review): the run mark lies inside
+        /// Stick only: <see cref="Thumb"/> at the moment this finger came down. the run mark lies inside
         /// the stick's catch square, so MuseumUI holds a run only for a thumb that started inside the rim and slid there.
         /// </summary>
         public Vector2 Began { get; private set; }

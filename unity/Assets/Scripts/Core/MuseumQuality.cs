@@ -20,7 +20,7 @@ namespace AntepMuseum
         // triangles). Unity adds a renderer's bias AFTER its own screen-size choice, so +2 makes the middle
         // level the most a phone ever draws: a keeper in conversation, the visitor's own figure and its shadow.
         // How fast they drop further is the phones' quality level ("Medium", Mesh LOD Threshold 2).
-        // Desktop builds remain at native LOD 0; mobile devices apply the bias above.
+        // The numbers are in design notes Desktop players are not touched.
         private const float PhonePeopleLodBias = 2f;
 
         public static void Apply()
@@ -38,11 +38,29 @@ namespace AntepMuseum
             MuseumLighting.ShadowBudget = Current == Tier.High ? 4 : Current == Tier.Medium ? 2 : 1;
             MuseumLighting.LampBudget = !Application.isMobilePlatform ? 64 : Current == Tier.High ? 26 : Current == Tier.Medium ? 20 : 14;
             if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset pipeline) return;
-            pipeline.renderScale = Current == Tier.High ? 1f : Current == Tier.Medium ? .85f : .72f;
-            pipeline.msaaSampleCount = Current == Tier.High ? 4 : Current == Tier.Medium ? 2 : 1;
+            lastWidth=lastHeight=0;
+            UpdateResolution();
             pipeline.shadowDistance = Current == Tier.High ? 70f : Current == Tier.Medium ? 42f : 28f;
             pipeline.shadowCascadeCount = Current == Tier.High ? 3 : Current == Tier.Medium ? 2 : 1;
             ContactShading(pipeline, Current != Tier.Low);
+        }
+
+        private static int lastWidth,lastHeight;
+        // Full-screen Retina can quadruple the scene workload in a single
+        // resize. Keep the UI native and change the 3D buffer only on resize.
+        public static void UpdateResolution()
+        {
+            int w=Screen.width,h=Screen.height;
+            if(w<1 || h<1 || (w==lastWidth && h==lastHeight))return;
+            if(GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset p)return;
+            lastWidth=w;lastHeight=h;
+            float preferred=Current==Tier.High?1f:Current==Tier.Medium?.85f:.72f;
+            float budget=Application.isMobilePlatform ? 2304000f : 3686400f;
+            float scale=Mathf.Clamp(Mathf.Min(preferred,Mathf.Sqrt(budget/(w*(float)h))),.5f,1f);
+            int msaa=Current==Tier.Low ? 1 : Current==Tier.High && w*(long)h<=2600000L ? 4 : 2;
+            if(!Mathf.Approximately(p.renderScale,scale))p.renderScale=scale;
+            if(p.msaaSampleCount!=msaa)p.msaaSampleCount=msaa;
+            Debug.Log($"Antep render {w}x{h}: scene {Mathf.RoundToInt(w*scale)}x{Mathf.RoundToInt(h*scale)}, MSAA {msaa}");
         }
 
         private static Tier Detect()

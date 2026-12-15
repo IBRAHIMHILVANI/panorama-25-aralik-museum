@@ -31,7 +31,7 @@ namespace AntepMuseum
         private static Light lantern;
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         private static readonly Color LanternTint = new(1f, .71f, .40f, 1);
-        // Tuned gallery lamp dimming range to preserve architectural legibility during mood transitions. The gallery lamps no longer sink to
+        // The gallery lamps no longer sink to
         // embers (4.5 %) but burn on as oil lamps, lower and amber, so the hall, its people and its objects can be seen
         // everywhere; the lamps by the hearth and the lantern are still the brightest, warmest light (MuseumAtmosphere).
         private static readonly Color OilTint = new(1f, .74f, .46f, 1);
@@ -49,6 +49,7 @@ namespace AntepMuseum
         public void SetGlows(Renderer[] glowing) => glows = glowing;
 
         /// <summary>Shadow-casting lamps kept around the viewer. Set from the device tier.</summary>
+        public static int VisibleHall = -1;
         public static int ShadowBudget = 4;
         /// <summary>
         /// Most lamps lit at once in a hall. Phones cap the lights a camera can see at 32;
@@ -105,7 +106,7 @@ namespace AntepMuseum
             {
                 var lamp = lamps[order[rank]];
                 if (!lamp) continue;
-                float visible = rank < LampBudget ? 1f - Mathf.InverseLerp(near, far, distance[rank]) : 0f;
+                float visible = (hall<=1 || VisibleHall!=0) && rank < LampBudget ? 1f - Mathf.InverseLerp(near, far, distance[rank]) : 0f;
                 float goal = strength[order[rank]] * visible;
                 if (memory > 0f || shownMemory > 0f)
                 {
@@ -116,7 +117,10 @@ namespace AntepMuseum
                 lamp.intensity = Mathf.Lerp(lamp.intensity, goal, Mathf.Clamp01(blend));
                 bool lit = lamp.intensity > .02f;
                 if (lamp.enabled != lit) lamp.enabled = lit;
-                var wanted = rank < ShadowBudget && lit && lamp.type == LightType.Spot ? LightShadows.Soft : LightShadows.None;
+                // Outdoor fixtures need no shadow maps in morning sunlight.
+                // Keep preloaded halls from competing for the same shadow atlas.
+                var wanted = hall>1 && hall==VisibleHall && rank < ShadowBudget && lit && lamp.type == LightType.Spot
+                    ? LightShadows.Soft : LightShadows.None;
                 if (lamp.shadows != wanted) lamp.shadows = wanted;
             }
             Remembered(memory);

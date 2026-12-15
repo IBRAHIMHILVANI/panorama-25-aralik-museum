@@ -75,11 +75,11 @@ namespace AntepMuseum
         /// <summary>Slowest steady walk, at the lightest stick push that moves at all.</summary>
         public const float StrollSpeed = .60f;
         /// <summary>Walk at full stick.</summary>
-        public const float WalkSpeed = 1.38f;     // WALK 25 Nov 2026: was 1.55; the walk clip stays a walk up to here (VisitorWalk.WalkTop)
+        public const float WalkSpeed = 1.83f;
         /// <summary>Run at the smallest stick deflection that still runs.</summary>
-        public const float JogSpeed = 3.00f;
+        public const float JogSpeed = 3.15f;
         /// <summary>Run at full stick.</summary>
-        public const float RunSpeed = 3.90f;
+        public const float RunSpeed = 4.45f;
 
         // ---- Stick ----
         // The stick arrives already shaped (dead zone and response curve belong to the touch control),
@@ -90,18 +90,18 @@ namespace AntepMuseum
         private const float BackShare = .70f;       // first-person backward speed as a share of forward speed
 
         // ---- Starting and stopping: spring times in seconds (about 90 % of the change after 2 × the value) ----
-        private const float StartTime = .15f;       // rest to walk
-        private const float RunUpTime = .24f;       // walk to run
-        private const float StopTime = .11f;        // walk to rest: about 0.17 m of travel
+        private const float StartTime = .105f;       // rest to walk
+        private const float RunUpTime = .18f;       // walk to run
+        private const float StopTime = .09f;        // walk to rest: about 0.17 m of travel
         private const float RunStopTime = .17f;     // run to rest: about 0.65 m of travel
         private const float FastAbove = 2.2f;       // above this speed the body handles like a runner
 
         // ---- Turning (third person, the body faces where it travels) ----
-        private const float TurnTime = .10f, TurnRate = 540f;          // walking: spring time, settled degrees per second
-        private const float RunTurnTime = .16f, RunTurnRate = 320f;    // running: wider, slower arcs
+        private const float TurnTime = .085f, TurnRate = 465f;          // walking: spring time, settled degrees per second
+        private const float RunTurnTime = .112f, RunTurnRate = 390f;    // running: wider, slower arcs
         private const float PivotTime = .07f;                          // nearly at rest: turn on the spot before stepping off
-        private const float TurnSlow = .30f;                           // speed share kept while facing the wrong way …
-        private const float SlowFrom = 40f, SlowUntil = 140f;          // … blended in across this heading error, degrees
+        private const float TurnSlow = .12f;                           // speed share kept while facing the wrong way …
+        private const float SlowFrom = 28f, SlowUntil = 118f;          // … blended in across this heading error, degrees
         private const float SettleTime = .04f;                         // how fast a turn dies once the stick is released
         private const float ViewLockTime = .05f;                       // first person: the body follows the view this closely
         private const float PathTurnTime = .18f, PathTurnRate = 300f;  // guided walk along the recorded route
@@ -117,8 +117,8 @@ namespace AntepMuseum
         private const float StepDown = .32f;        // ledges up to this height are stepped off, not fallen from
         private const float AirGrace = .12f;        // a shorter loss of contact still counts as standing
         private const float HardLanding = .25f;     // air time after which touching down makes a sound
-        private const float JumpHeight = .42f;      // WALK 25 Nov 2026: how high a jump lifts the soles; too low to climb a case or a rail
-        // Stairway step-offset and slope limits verified along the panorama climb. Measured by Assets/Editor/MoveProbe.cs
+        private const float JumpHeight = .42f;      // how high a jump lifts the soles; too low to climb a case or a rail
+        // Measured by Assets/Editor/MoveProbe.cs
         // with this motor, running and jumping beside the whole route: the visitor could walk or jump off the map hall's
         // upper floor (1.6 m down) and over the station canal's edge (a fall of 15 to 35 m that only the restore caught), and
         // jump onto case plinths, benches, a display pedestal and the panorama ring's parapet above the painting's foreground.
@@ -130,9 +130,9 @@ namespace AntepMuseum
         // ---- Stride ----
         // Metres per step. A walking stride keeps its length and only quickens;
         // from there the stride lengthens toward the running stride with speed.
-        // REPAIR 25 Nov 2026: the grandson's walk now takes 0.74 m steps at 1.38 m/s (MotionForge.GrandsonWalk); it was 0.65.
-        private const float WalkStep = .74f, WalkStepSpeed = 1.11f;
-        private const float RunStep = 2.49f, RunStepSpeed = 5.36f;
+        // Fallback for a hidden figure. The visible walk uses the retargeted gait phase.
+        private const float WalkStep = .575f, WalkStepSpeed = 1.22f;
+        private const float RunStep = 1.367f, RunStepSpeed = 4.45f;
         private const float FirstStep = .60f;       // share of a step already taken when setting off from rest
         private const float LastStep = .35f;        // share of a step after which stopping still plants a foot
         private const float StepSpeed = .15f;       // slower than this, the feet are not stepping
@@ -199,7 +199,7 @@ namespace AntepMuseum
         {
             figureHeard = true;
             unheard = 0f;
-            if (Grounded) Sound(Speed01);
+            if (Grounded && PlanarSpeed>.29f) Sound(Speed01);
         }
 
         /// <summary>
@@ -209,7 +209,9 @@ namespace AntepMuseum
         private void Sound(float speed01)
         {
             float now = Time.unscaledTime;
-            if (now - lastStepSound < StepGap) return;
+            // A controller brushing a wall or rotating over a bevel is not
+            // a new stride. Keep the two possible sound sources on one clock.
+            if (now-lastStepSound<Mathf.Max(StepGap,Mathf.Lerp(.24f,.16f,speed01)))return;
             lastStepSound = now;
             MuseumSound.Footstep(Surface, speed01);
         }
@@ -229,6 +231,7 @@ namespace AntepMuseum
             if (!body.enabled) { Still(); jumpAsked = false; InJump = false; return; }
             float push = stick.magnitude;
             bool moving = push > StickNoise;
+            pushing=moving;
             float throttle = moving ? Mathf.Min(push, 1f) : 0f;
             Vector2 aim = moving ? stick / push : Vector2.zero;
             viewLocked = lockToView;
@@ -279,6 +282,11 @@ namespace AntepMuseum
             }
             heading = Mathf.Repeat(heading, 360f);
             root.rotation = Quaternion.Euler(0f, heading, 0f);
+            // Limit vertical cadence on the entrance flight. The speed
+            // transitions before the first riser and after the last one.
+            float stairs=EntranceStairs.Weight(root.position);
+            if(stairs>0 && !InJump)
+                travel=Vector3.Lerp(travel,Vector3.ClampMagnitude(travel,Running?1.83f:1.13f),stairs);
             Step(travel, seconds);
             // Speed held against a wall is not stored up for the moment the way clears.
             float limit = PlanarSpeed + .5f;
@@ -361,7 +369,7 @@ namespace AntepMuseum
         private static float Response(float target, float current) =>
             target > current ? (target > FastAbove ? RunUpTime : StartTime) : (current > FastAbove ? RunStopTime : StopTime);
 
-        private bool jumpAsked;
+        private bool jumpAsked, pushing;
 
         /// <summary>Asks for a jump. It is taken on the next step if the body stands on the floor, and forgotten otherwise.</summary>
         public void Jump() => jumpAsked = true;
@@ -369,7 +377,7 @@ namespace AntepMuseum
         /// <summary>True from the step a jump leaves the floor until the body is down again.</summary>
         public bool InJump { get; private set; }
 
-        // REPAIR 25 Nov 2026 (review: a running jump at the head or the foot of a stair stopped dead in mid-air, because only
+        // (review: a running jump at the head or the foot of a stair stopped dead in mid-air, because only
         // the very collider the jump left could rise or fall with a stair, and the stair flights are colliders of their own).
         // In the air the ground under the body is followed from the floor it left, step by step: a stair, a ramp or the
         // floor beyond them runs on with no step taller than a kerb, while a bench, a plinth or a rail rises at once and a
@@ -398,7 +406,8 @@ namespace AntepMuseum
             float drop = grounded ? vertical : (fallBefore + vertical) * .5f;
             Vector3 from = root.position;
             // In the air nothing is stepped onto: the controller's kerb climb would otherwise lift a jumping body onto a bench.
-            body.stepOffset = InJump ? 0f : StepHeight;
+            float offset=InJump?0f:StepHeight;
+            if(!Mathf.Approximately(body.stepOffset,offset))body.stepOffset=offset;
             body.Move((KeepFooting(travel * seconds) + Vector3.up * drop * seconds));
             bool landed = body.isGrounded && !(InJump && vertical > 0f);
             // A ceiling or the underside of a stair ends the rise at once.
@@ -438,7 +447,7 @@ namespace AntepMuseum
         }
 
         /// <summary>
-        /// MOVE 25 Nov 2026. The part of this step's travel that keeps the visitor on ground meant for walking: never over an
+        /// The part of this step's travel that keeps the visitor on ground meant for walking: never over an
         /// edge deeper than <see cref="LedgeDrop"/>, and in a jump never onto anything taller than a kerb above the ground it
         /// is passing over. Against an edge the push is turned along it, so the visitor slides beside a drop instead of sticking.
         /// </summary>
@@ -503,7 +512,7 @@ namespace AntepMuseum
             else if (stepping && PlanarSpeed <= StepSpeed)
             {
                 // Coming to rest: the trailing foot closes up beside the other one.
-                if (Grounded && !FigureSteps && stride > LastStep * StepLength(StrollSpeed)) Sound(0f);
+                if (Grounded && !FigureSteps && stride > LastStep * StepLength(StrollSpeed) && !pushing) Sound(0f);
                 stepping = false;
                 stride = 0f;
                 leftFoot = !leftFoot;

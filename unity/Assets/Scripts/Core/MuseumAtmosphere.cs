@@ -27,24 +27,24 @@ namespace AntepMuseum
 
         private static Color C(float r, float g, float b) => new(r, g, b, 1);
 
-        /// <summary>REPAIR 25 Nov 2026: stops of exposure the panorama hall gains over the painting (see Moods).</summary>
+        /// <summary>stops of exposure the panorama hall gains over the painting (see Moods).</summary>
         public const float PanoramaLift = .6f;
         /// <summary>The unlit panorama canvas's own brightness, which takes the exposure the hall gained back off the painting.</summary>
         public static float PanoramaCanvasShare => Mathf.Pow(2f, -PanoramaLift);
 
         // 0 station, 1 courtyard, 2 map hall, 3 archive, 4 kastel, 5 paintings, 6 dioramas, 7 panorama, 8 cinema
-        // Panorama dome ambient lift balances canvas brightness with foreground depth. The
+        // The
         // painted canvas is unlit, so the hall's exposure stays where the painting reads without burning out; its ambient is
         // about 40 % brighter (sky .62 to .86), which lifts the walkway, the rail, the people and the foreground set: the top of
         // the stair went from 63 % to 27 % of the picture dark, the ring views from 22-33 % to 11-17 % (HallLightProbe, iPhone lamp budget).
-        // REPAIR 25 Nov 2026 (review: by eye the canopy, the foreground set and the stair top were still dark). The hall's exposure
+        // The hall's exposure
         // is raised by PanoramaLift as well, and the generator tints the unlit canvas down by the same amount
         // (PanoramaCanvasShare, CampaignScenes.ConvertMaterial), so the painting reads exactly as before while everything the
         // lamps and the ambient light reach is that much brighter.
         public static readonly Mood[] Moods =
         {
-            new(true,  C(.72f,.80f,1.00f), C(.90f,.74f,.60f), C(.44f,.37f,.31f), C(.94f,.82f,.68f), .0036f, C(.86f,.76f,.64f),  .55f,  5f, 10f, .85f),
-            new(true,  C(.72f,.80f,1.00f), C(.90f,.74f,.60f), C(.44f,.37f,.31f), C(.94f,.82f,.68f), .0036f, C(.86f,.76f,.64f),  .55f,  5f, 10f, .85f),
+            new(true,  C(.69f,.82f,1.00f), C(.81f,.83f,.85f), C(.44f,.43f,.39f), C(.77f,.85f,.94f), .0021f, C(.42f,.68f,.92f), .23f, -7f, 12f, .78f),
+            new(true,  C(.69f,.82f,1.00f), C(.81f,.83f,.85f), C(.44f,.43f,.39f), C(.77f,.85f,.94f), .0021f, C(.42f,.68f,.92f), .23f, -7f, 12f, .78f),
             new(false, C(.62f,.60f,.57f), C(.46f,.44f,.42f), C(.24f,.22f,.20f), C(.16f,.16f,.16f), .0040f, C(.05f,.05f,.055f), .55f,  5f, 12f, .70f),
             new(false, C(.40f,.385f,.37f), C(.31f,.30f,.285f), C(.17f,.16f,.15f), C(.08f,.08f,.085f), .0070f, C(.03f,.03f,.035f), .75f, 10f, 14f, .75f),
             new(false, C(.46f,.42f,.36f), C(.36f,.32f,.27f), C(.19f,.17f,.14f), C(.11f,.10f,.08f), .0080f, C(.04f,.035f,.03f), .70f, 14f, 13f, .50f),
@@ -67,7 +67,8 @@ namespace AntepMuseum
         private static float restEdge = -1f;
         private static Color restEdgeColour = Color.black;
 
-        // Mood-transition exposure floor keeps hall geometry clearly legible on mobile OLED displays.
+        // 1920 memory-transition look calibration: keep architectural details readable rather than crushing
+        // the scene to near-black. The hall previously sank into a
         // moonlit night in which only the lantern's circle could be seen: at the stone plaque 80 % of the picture was
         // near black, on the panorama ring 97 % of everything but the painting (HallLightProbe, Logs/look/light/before).
         // Now it is today's hall remembered as an old hand-tinted photograph lit by oil lamps: the same light toned to
@@ -104,7 +105,9 @@ namespace AntepMuseum
         /// </summary>
         public static void Remember(float amount, Vector3 hearth)
         {
-            amount = Mathf.Clamp01(amount);
+            // Story props and dialogue still follow the saved moment. Neither
+            // the sun nor the gallery lamps should dim into a night-time state.
+            amount = 0f;
             MuseumLighting.Hearth = hearth;
             if (Mathf.Approximately(amount, Memory)) return;
             Memory = MuseumLighting.Memory = amount;
@@ -113,6 +116,7 @@ namespace AntepMuseum
 
         public static void Apply(int room, Light sun, Camera camera)
         {
+            MuseumLighting.VisibleHall=room;
             var mood = For(room);
             float m = Memory;
             if (sun) sun.enabled = mood.outside;
@@ -141,6 +145,8 @@ namespace AntepMuseum
             RenderSettings.fogDensity = mood.hazeDensity * Mathf.Lerp(1f, PastHaze, m);
             if (camera)
             {
+                // The mapped outer ramparts are 620 m from the tram.
+                camera.farClipPlane = mood.outside ? 735f : 460f;
                 camera.clearFlags = mood.outside && RenderSettings.skybox ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.Lerp(mood.backdrop, Sepia(mood.backdrop), m);
             }

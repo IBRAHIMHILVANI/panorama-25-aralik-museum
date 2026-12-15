@@ -29,8 +29,8 @@ namespace AntepMuseum
     {
         public float walkSpeed, jogSpeed;
         /// <summary>
-        /// REPAIR 25 Nov 2026 (the team: the walk still does not feel smooth; the review measured the standing foot sliding
-        /// 36 cm/s). The ground this figure's walk clip really covers per second at unit playback: how fast its flat standing
+        /// Ground displacement covered per second by this walk clip at unit playback speed, measured from
+        /// standing-foot travel under the body (MotionForge.Cover) to prevent foot sliding:
         /// foot travels back under the body (MotionForge.Cover). The playback follows it, so the foot stays put on the floor.
         /// 0 takes <see cref="walkSpeed"/>, the clip's root travel, which is also where the walk sits in the blend.
         /// </summary>
@@ -56,10 +56,10 @@ namespace AntepMuseum
     public sealed class VisitorWalk : MonoBehaviour
     {
         // Both gaits plant the left foot at the start of the cycle and the right foot half way.
-        private const float ContactPhase = .02f;
+        private const float ContactPhase = .078f;
         // A walk from rest begins here: the right foot is 0.4 of a step from landing,
         // which is also when the motor sounds the first footfall after setting off.
-        private const float SetOffPhase = .3f, SetOffBlend = .16f;
+        private const float SetOffPhase = .19f, SetOffBlend = .20f;
         // A walker banks gently and a runner more: the limit grows between these two speeds.
         private const float WalkRoll = 3f, MaxRoll = 6f, WalkPace = 1.6f, RunPace = 3.6f;
         private const float LeanShare = .32f, PitchPerAcceleration = .45f;
@@ -74,15 +74,15 @@ namespace AntepMuseum
         /// <summary>How much of the turn to a conversation partner the torso takes.</summary>
         public const float EngagedBody = .3f;
         /// <summary>
-        /// How much of the turn to a visitor who comes near the torso takes. LOOK 25 Nov 2026 (the team: some characters
-        /// "feel broken"): at .26 a guide watching the visitor pass at the side twisted the chest open toward them and
+        /// Fraction of the proximity look-at turn applied to the torso. Higher values (.26) over-twisted
+        /// the upper chest during side passes; at .1
         /// leaned back (5 to 6 degrees, the shoulders thrown back; PeopleCapture.Check, Logs/look/people/check-nb*); at .1
         /// the head and neck take the look and the body stays as it stood.
         /// </summary>
         public const float NoticeBody = .1f;
         /// <summary>
-        /// LOOK 26 Nov 2026 (the team: one character "feels broken"; the play run's frames showed the visitor with no
-        /// head from the shoulder camera at the water lock and at the panorama rail). A site hands the visitor a point
+        /// Minimum look-at distance and vertical pitch clamps (degrees) to prevent downward head clipping
+        /// when standing directly beside an interactable site. A site hands the visitor a point
         /// 1.25 m over itself to look at (MuseumSite.Point) and the visitor stands right at it: the look-at then aimed
         /// almost straight down and hung the head on the chest, out of the camera's sight. Nothing nearer than
         /// <see cref="LookNearest"/> is looked at, and the head is lowered or raised only this far (degrees).
@@ -120,15 +120,15 @@ namespace AntepMuseum
         private static readonly int JumpLoopId = Animator.StringToHash(VisitorMotion.JumpLoop);
         private static readonly int JumpLandId = Animator.StringToHash(VisitorMotion.JumpLand);
 
-        // WALK 25 Nov 2026 (measured with PeopleCapture.WalkFilm). The blend used to be the ground pace itself, so an
+        // The blend used to be the ground pace itself, so an
         // ordinary walk of 1.55 m/s already carried 13 % of the jog: with only 4 % of it a foot is off the floor for a
         // third of the cycle, and at 13 % the walker was in the air two thirds of the time and the hips rose and fell
         // 7.5 cm. A walk now stays the walk clip alone, only quicker, up to WalkTop; a run takes a smaller share of the
         // bounding jog than before and plays it faster, which brings 120 long floating steps a minute to about 160.
-        public const float WalkTop = 1.5f;              // paces up to this are walked: the walk clip alone, played quicker
-        public const float RunTop = 3.9f;               // the motor's full run …
+        public const float WalkTop = 1.86f;              // paces up to this are walked: the walk clip alone, played quicker
+        public const float RunTop = VisitorMotor.RunSpeed;               // the motor's full run …
         public const float RunShare = .42f;             // … shows this share of the jog clip
-        // REPAIR 25 Nov 2026 (calibrated from gait foot-slide analysis). Seconds the legs take to come to rest when the body
+        // Seconds the legs take to come to rest when the body
         // stops. At .06 a full stride closed in a tenth of a second, a visible snap from the step to standing
         // (PeopleCapture.WalkMoves, moves_start-stop_22-23); the motor still brakes as quickly as before.
         private const float StopBlend = .15f;
@@ -150,6 +150,9 @@ namespace AntepMuseum
             walkSpeed = .975f, jogSpeed = 5.357f, idleLength = 2.5f, walkLength = 1.3333f, jogLength = .9333f, measuredScale = 1.026f
         };
         [SerializeField] private bool guide;
+        [SerializeField] private bool waitingOnBench;
+        public bool WaitingOnBench => waitingOnBench;
+        public void WaitOnBench() => waitingOnBench = true;
         [SerializeField] private int variation;
         [SerializeField] private bool groundFeet;
         [SerializeField] private float eyeHeight = 1.62f;
@@ -161,6 +164,11 @@ namespace AntepMuseum
 
         // Locomotion
         private float stride = 1f, blend, blendRate, cadence = 1f, worldSpeed;
+        internal bool CanBalance => !seated && !airborne && !landing && !Performing;
+        internal float TravelSpeed => airborne || landing || seated || Performing || guide ? 0f : worldSpeed;
+        internal Vector3 TravelVelocity => lastVelocity;
+        internal static float Cycle(float speed) => Mathf.Lerp(1.14f,.79f,Mathf.InverseLerp(.62f,1.83f,speed))
+            - .166f * Mathf.InverseLerp(1.83f,4.45f,speed);
         private Vector3 lastVelocity;
         private int drivenFrame = -1;
         private float roll, pitch, rollRate, pitchRate;
@@ -179,7 +187,7 @@ namespace AntepMuseum
         private float lookWeight, lookBody = .18f;
         private float gestureStarted = -100f, gestureEnds = -100f;
         private float nextGlance, seatLeft;
-        // LIFE 25 Nov 2026 (calibrated from gait foot-slide analysis). A guide's hands
+        // A guide's hands
         // talk only while their own voice is heard; left alone, their eyes wander over the hall; and they greet a
         // visitor who comes up to them with a nod.
         private float spokenAt = -10f, wanderNext, wanderUntil, nodAt = -10f;
@@ -304,7 +312,7 @@ namespace AntepMuseum
         }
 
         /// <summary>
-        /// LIFE 25 Nov 2026. Tells a guide in conversation, every frame, whether it is saying something right now. The
+        /// Tells a guide in conversation, every frame, whether it is saying something right now. The
         /// talking hands follow it; between its lines, and while the visitor chooses an answer, it stands and listens.
         /// A conversation nobody reports on (the plain panels) talks throughout, as before.
         /// </summary>
@@ -397,9 +405,10 @@ namespace AntepMuseum
         private void Settle()
         {
             fresh = false;
+            if (guide && waitingOnBench) seated = true;
             float human = animator.isHuman ? animator.humanScale : gait.measuredScale;
             stride = Mathf.Max(.2f, transform.lossyScale.y * human / Mathf.Max(.2f, gait.measuredScale));
-            if (!guide) grounding.Bind(animator);
+            grounding.Bind(animator);
             animator.SetBool(TalkingId, talking);
             animator.SetBool(SeatedId, seated);
             animator.SetFloat(SpeedId, blend);
@@ -407,7 +416,7 @@ namespace AntepMuseum
             if (guide)
             {
                 animator.speed = Mathf.Lerp(.93f, 1.07f, Fraction(variation * 3 + 1));
-                animator.Play(LocomotionId, 0, Fraction(variation));
+                animator.Play(waitingOnBench ? Animator.StringToHash(VisitorMotion.Sit) : LocomotionId, 0, Fraction(variation));
             }
             nextGlance = Time.time + Mathf.Lerp(4f, 16f, Fraction(variation * 7 + 2));
             wanderNext = Time.time + Mathf.Lerp(1.5f, 7f, Fraction(variation * 5 + 3));
@@ -463,6 +472,15 @@ namespace AntepMuseum
             {
                 float direction = Vector3.Dot(velocity, transform.forward) < -.35f * worldSpeed ? -1f : 1f;
                 wanted = Mathf.Lerp(1f, direction * Mathf.Clamp(pace / natural, .25f, 1.9f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.04f, .22f, blend)));
+            }
+            // Drive the torso and the foot planner from the same clock. Sideways
+            // travel and backing up use the measured travel vector, never a reversed clip.
+            if (!guide && worldSpeed > .08f)
+            {
+                float duration = blend <= gait.walkSpeed
+                    ? Mathf.Lerp(gait.idleLength, gait.walkLength, blend / Mathf.Max(.01f,gait.walkSpeed))
+                    : Mathf.Lerp(gait.walkLength, gait.jogLength, Mathf.InverseLerp(gait.walkSpeed, gait.jogSpeed, blend));
+                wanted = Mathf.Clamp(duration / Cycle(pace), .65f, 2.18f);
             }
             cadence = Mathf.Lerp(cadence, wanted, 1f - Mathf.Exp(-seconds / .04f));
 
@@ -557,7 +575,15 @@ namespace AntepMuseum
         {
             Vector3 target = default;
             float weight = 0f, body = .18f;
-            if (lookRequest.HasValue) { target = lookRequest.Value; weight = 1f; }
+            if (lookRequest.HasValue)
+            {
+                target = lookRequest.Value;
+                float moving = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.12f, 1.3f, worldSpeed));
+                // A walking glance should never pull the shoulders round to a case
+                // at the side of the path. Leave full engagement for a stopped visitor.
+                weight = Mathf.Lerp(1f, .3f, moving) * (1f - Mathf.InverseLerp(1.5f, 2.6f, worldSpeed));
+                body = Mathf.Lerp(.15f, .025f, moving);
+            }
             else if (engaged) { target = partner + Vector3.up * 1.58f; weight = 1f; body = EngagedBody; }
             else if (guide && walker)
             {
@@ -598,7 +624,9 @@ namespace AntepMuseum
                 flat.y = 0f;
                 // Nobody cranes their neck over their shoulder: let go of targets behind the body,
                 // and of anything left far behind by a jump to another hall.
-                weight *= 1f - Mathf.InverseLerp(95f, 130f, Vector3.Angle(transform.forward, flat));
+                float side = Vector3.Angle(transform.forward, flat);
+                weight *= worldSpeed > .3f ? 1f - Mathf.InverseLerp(32f, 67f, side)
+                    : 1f - Mathf.InverseLerp(70f, 106f, side);
                 weight *= 1f - Mathf.InverseLerp(LookRange - 3f, LookRange, flat.magnitude);
                 lookPoint = lookWeight < .02f ? target : Vector3.Lerp(lookPoint, target, 1f - Mathf.Exp(-9f * dt));
             }
@@ -653,7 +681,9 @@ namespace AntepMuseum
         private void LateUpdate()
         {
             // The animator has posed the skeleton by now; a paused game poses nothing new.
-            if (guide || !Seen || !Ready || Time.deltaTime <= 0f) return;
+            if (!Ready || Time.deltaTime <= 0f) return;
+            if (!Seen || (guide && visibility && !visibility.isVisible)) { grounding.Reset(); return; }
+            if (guide && (seated || worldSpeed > .05f)) { grounding.Reset(); return; }
             grounding.Apply(transform, pitch, roll, groundFeet && !seated && !airborne, Physics.DefaultRaycastLayers, Time.deltaTime);
         }
     }

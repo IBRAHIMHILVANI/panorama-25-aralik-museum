@@ -20,7 +20,7 @@ namespace AntepMuseum
 
         // ---- Heights and limits ----
         private const float EyeHeight = 1.65f;          // first-person eye above the soles; matches the recorded route
-        // Over-the-shoulder third-person framing offsets calibrated for museum hall proportions.
+        // Third-person framing parameters use no external
         // camera numbers; what is known is that its third-person lens is locked and narrower than ours was (players
         // match it with 80 degrees across, which is 50.5 degrees of height on a 16:9 screen) and that the camera rides
         // over the right shoulder with the figure left of the middle and cut near the ankles. The framing below was
@@ -73,9 +73,9 @@ namespace AntepMuseum
         private const float TunedAspect = 16f / 9f, WidestFov = 76f;
         private const float RunKickFirst = 4f, RunKickThird = 5f;
         private const float BobLag = .15f;
-        private const float BobLiftWalk = .016f, BobLiftRun = .030f;      // metres, twice per stride
-        private const float BobDriftWalk = .008f, BobDriftRun = .013f;    // metres, side to side once per stride
-        private const float BobRollWalk = .35f, BobRollRun = .70f;        // degrees
+        private const float BobLiftWalk = .009f, BobLiftRun = .021f;      // metres, twice per stride
+        private const float BobDriftWalk = .005f, BobDriftRun = .010f;    // metres, side to side once per stride
+        private const float BobRollWalk = .12f, BobRollRun = .31f;        // degrees
         private const string ReduceMotion = "antep-reduce-motion";
 
         private readonly struct Framing
@@ -308,7 +308,7 @@ namespace AntepMuseum
         }
 
         // ---- Cinematic contract (story presentation drives these) ----
-        /// <summary>True while a framed shot owns the camera; Aim() must not move it.</summary>
+        /// <summary>True while a framed shot owns the camera; Aim must not move it.</summary>
         public bool InCinematic { get; private set; }
 
         /// <summary>Glide to a framed shot and hold it until <see cref="Release"/>.</summary>

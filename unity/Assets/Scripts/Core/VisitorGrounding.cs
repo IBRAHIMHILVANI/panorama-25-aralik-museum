@@ -22,14 +22,14 @@ namespace AntepMuseum
     /// It works on bones the animator rewrites every frame, so nothing accumulates,
     /// and an upright figure on a level floor at its origin is not touched at all.
     /// </summary>
-    public sealed class VisitorGrounding
+    public sealed partial class VisitorGrounding
     {
         // The probe starts above knee height so a foot that is already inside a
         // step still finds the tread, and reaches only a little below the origin:
         // a floor further down than that is a drop, not something to stand on.
         // A foot is lifted at most one stair rise, and anything taller than a step
         // (a bench, a plinth, a low wall the stride reaches over) is not stood on.
-        private const float Above = .55f, Below = .24f, Rise = .26f, Tallest = .42f;
+        private const float Above = .55f, Below = .24f, Rise = .35f, Tallest = .42f;
         private const float FootSeconds = .07f, PelvisSeconds = .12f;
         private const float Slack = .001f;
         // Vertical travel a ramp or stair run explains per metre walked; the rest is a step.
@@ -39,15 +39,52 @@ namespace AntepMuseum
         private float left, right, pelvis, leftRate, rightRate, pelvisRate;
         private Vector3 lastOrigin;
         private bool placed;
+        private Transform leftToe, rightToe;
+        private float stature;
+        private Contact leftContact, rightContact;
+
+        // The ankle and toe markers sit above the sole. These thresholds are in
+        // metres on the 1.80 m visitor, rescaled for each retargeted avatar.
+        // A foot carries weight only while both markers are low. Release on
+        // toe-off, before the leg reaches its full extension.
+        private struct Contact
+        {
+            private Vector3 planted, offset;
+            private bool supports;
+
+            public Vector3 Correct(Vector3 ankle, Transform toe, float origin, float size, float dt, float projectedToe)
+            {
+                float heel = (ankle.y - origin) / size;
+                float forefoot = projectedToe > 0 ? projectedToe : toe ? (toe.position.y - origin) / size : heel - .10f;
+                Vector3 shift = Vector3.ProjectOnPlane(planted - ankle, Vector3.up);
+                if (supports && (heel > .177f || forefoot > .076f || shift.sqrMagnitude > .011f * size * size))
+                    supports = false;
+                if (!supports)
+                {
+                    offset *= Mathf.Exp(-dt / .046f);
+                    if (heel < .158f && forefoot < .065f && offset.sqrMagnitude < .0001f)
+                    {
+                        planted = ankle + offset;
+                        supports = true;
+                    }
+                }
+                else offset = shift;
+                return Vector3.ClampMagnitude(offset, .087f * size);
+            }
+        }
 
         /// <summary>Finds the leg bones of a humanoid. Without all of them the figure is left as animated.</summary>
         public void Bind(Animator animator)
         {
             hips = null;
             if (!animator || !animator.isHuman) return;
+            BindStride(animator);
             leftThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
             leftShin = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
             leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            leftToe = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+            rightToe = animator.GetBoneTransform(HumanBodyBones.RightToes);
+            stature = Mathf.Clamp(animator.humanScale * animator.transform.lossyScale.y / 1.03f, .7f, 1.35f);
             rightThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
             rightShin = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
             rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
@@ -60,6 +97,9 @@ namespace AntepMuseum
         {
             left = right = pelvis = leftRate = rightRate = pelvisRate = 0f;
             placed = false;
+            strideWeight = filteredPace = brakeWindow = 0;
+            collecting = false;
+            leftContact = rightContact = default;
         }
 
         /// <summary>
@@ -74,9 +114,22 @@ namespace AntepMuseum
             if (!hips || seconds <= 0f) return;
             Vector3 origin = figure.position;
             Vector3 leftAnkle = leftFoot.position, rightAnkle = rightFoot.position;
+            Quaternion leftTurn = leftFoot.rotation, rightTurn = rightFoot.rotation;
+            PlanStride(figure, probe, seconds, ref leftAnkle, ref rightAnkle, ref leftTurn, ref rightTurn);
+            bool balanced = Balance(figure,probe);
+            Vector3 leftShift = Vector3.zero, rightShift = Vector3.zero;
+            if (!probe || !placed || (origin-lastOrigin).sqrMagnitude > .16f)
+                leftContact = rightContact = default;
             if (probe)
             {
-                bool leftFloor = Floor(origin.y, leftAnkle, layers, out float l), rightFloor = Floor(origin.y, rightAnkle, layers, out float r);
+                // Probe the actual stride, including the front of each shoe.
+                // The controller rides a continuous ramp, the soles stand on treads.
+                bool leftFloor = Support(origin, leftAnkle, leftFoot, leftToe, leftTurn, layers, out float l);
+                bool rightFloor = Support(origin, rightAnkle, rightFoot, rightToe, rightTurn, layers, out float r);
+                if (leftFloor) leftShift = leftContact.Correct(leftAnkle, leftToe, origin.y, stature, seconds, leftTip);
+                else leftContact = default;
+                if (rightFloor) rightShift = rightContact.Correct(rightAnkle, rightToe, origin.y, stature, seconds, rightTip);
+                else rightContact = default;
                 if (placed && (leftFloor || rightFloor))
                 {
                     // Heights are kept relative to the origin. When the origin steps up or down
@@ -94,16 +147,36 @@ namespace AntepMuseum
                 }
                 left = Mathf.SmoothDamp(left, l, ref leftRate, FootSeconds, Mathf.Infinity, seconds);
                 right = Mathf.SmoothDamp(right, r, ref rightRate, FootSeconds, Mathf.Infinity, seconds);
-                pelvis = Mathf.SmoothDamp(pelvis, Mathf.Min(l, r), ref pelvisRate, PelvisSeconds, Mathf.Infinity, seconds);
+                // Smooth release to a lower surface, but never smooth *through*
+                // a rising kerb. Let bent knees take the difference between feet.
+                if (leftFloor && left<l) {left=l;leftRate=Mathf.Max(0,leftRate);}
+                if (rightFloor && right<r) {right=r;rightRate=Mathf.Max(0,rightRate);}
+                float baseLift=Mathf.Max(Mathf.Min(l,r),-.052f);
+                pelvis = Mathf.SmoothDamp(pelvis,baseLift,ref pelvisRate,PelvisSeconds,Mathf.Infinity,seconds);
             }
             lastOrigin = origin;
             placed = true;
             bool leaning = Mathf.Abs(pitch) + Mathf.Abs(roll) >= .05f;
             bool level = Mathf.Abs(left) < Slack && Mathf.Abs(right) < Slack && Mathf.Abs(pelvis) < Slack;
-            if (!leaning && level) return;
+            if (!balanced && strideWeight < .001f && !leaning && level && leftShift.sqrMagnitude + rightShift.sqrMagnitude < 1e-8f) return;
 
-            Quaternion leftTurn = leftFoot.rotation, rightTurn = rightFoot.rotation;
-            Vector3 lowered = hips.position + Vector3.up * pelvis;
+            var leftTarget=leftAnkle+leftShift+Vector3.up*left;
+            var rightTarget=rightAnkle+rightShift+Vector3.up*right;
+            float flight=probe?EntranceStairs.Weight(origin)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,.91f,Mathf.Abs(figure.forward.z))):0;
+            if(flight>0 && leftToe && rightToe)
+            {
+                void Tread(int side,Transform joint,Transform toe,ref Vector3 dest,ref Quaternion rotation)
+                {
+                    var anchor=EntranceStairs.Place(origin,dest,side,Mathf.Sign(figure.forward.z),stature);
+                    var toeDir=rotation*Quaternion.Inverse(joint.rotation)*(toe.position-joint.position);
+                    var flat=Quaternion.AngleAxis(40f,figure.right)*figure.forward;
+                    rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(toeDir,flat),flight)*rotation;
+                    dest=Vector3.Lerp(dest,anchor,flight);
+                }
+                Tread(-1,leftFoot,leftToe,ref leftTarget,ref leftTurn);
+                Tread(1,rightFoot,rightToe,ref rightTarget,ref rightTurn);
+            }
+            Vector3 lowered = hips.position + Vector3.up * Mathf.Lerp(pelvis,-.017f,flight);
             if (leaning)
             {
                 Quaternion facing = figure.rotation;
@@ -113,8 +186,56 @@ namespace AntepMuseum
             }
             else hips.position = lowered;
             Vector3 ahead = figure.forward;
-            Reach(leftThigh, leftShin, leftFoot, leftAnkle + Vector3.up * left, leftTurn, ahead);
-            Reach(rightThigh, rightShin, rightFoot, rightAnkle + Vector3.up * right, rightTurn, ahead);
+            if(flight>0)
+            {
+                // Leave enough knee travel to reach the lower tread without
+                // dragging the heel back under the leading edge of the upper one.
+                float Drop(Transform thigh,Transform shin,Transform foot,Vector3 target)
+                {
+                    float length=Vector3.Distance(thigh.position,shin.position)+Vector3.Distance(shin.position,foot.position)-.005f;
+                    var gap=thigh.position-target;
+                    return gap.y-Mathf.Sqrt(Mathf.Max(.01f,length*length-gap.x*gap.x-gap.z*gap.z));
+                }
+                float d=Mathf.Max(Drop(leftThigh,leftShin,leftFoot,leftTarget),Drop(rightThigh,rightShin,rightFoot,rightTarget));
+                hips.position-=Vector3.up*(Mathf.Clamp(d,0,.09f)*flight);
+            }
+            Reach(leftThigh, leftShin, leftFoot, leftTarget, leftTurn, ahead);
+            Reach(rightThigh, rightShin, rightFoot, rightTarget, rightTurn, ahead);
+        }
+
+        private static bool Support(Vector3 origin,Vector3 ankle,Transform joint,Transform toe,
+            Quaternion rotation,int layers,out float height)
+        {
+            bool found=Floor(origin.y,ankle,layers,out height);
+            if(toe)
+            {
+                var axis=rotation*Quaternion.Inverse(joint.rotation)*(toe.position-joint.position);
+                axis.y=0;
+                if(axis.sqrMagnitude>.00001f)
+                {
+                    axis.Normalize();
+                    if(Floor(origin.y,ankle+axis*.192f,layers,out float front))
+                    {height=found?Mathf.Max(height,front):front;found=true;}
+                    if(Floor(origin.y,ankle-axis*.055f,layers,out float back))
+                    {height=found?Mathf.Max(height,back):back;found=true;}
+                }
+            }
+            if(found)height+=.004f;
+            return found;
+        }
+
+        // Measured entrance ramp joins the two slabs exactly. Only its tread
+        // region gets discrete shoe support. No change to the motor or other halls.
+        public static float ContactHeight(Vector3 point)
+        {
+            if(Mathf.Abs(point.x)<=4.2f && point.z>=18f && point.z<=22f &&
+               Mathf.Abs(point.y-(18f-point.z)*.4f)<.018f)
+                return -.16f*Mathf.Floor((point.z-18f)/.4f)+.009f;
+            if(Mathf.Abs(point.x)<4.2f && point.z> -11 && point.z<18 && Mathf.Abs(point.y)<.018f)
+                return .024f;
+            if(Mathf.Abs(point.x)<9 && point.z>=22f && point.z<=29f && Mathf.Abs(point.y+1.587f)<.018f)
+                return -1.576f;
+            return point.y;
         }
 
         /// <summary>
@@ -128,7 +249,7 @@ namespace AntepMuseum
             if (!Physics.Raycast(from, Vector3.down, out var hit, Above + Below, layers, QueryTriggerInteraction.Ignore))
                 return false;
             // Walls, railings and the sides of plinths are not floors, and neither is furniture.
-            float found = hit.point.y - origin;
+            float found = ContactHeight(hit.point) - origin;
             if (hit.normal.y < .55f || found > Tallest) return false;
             height = Mathf.Min(found, Rise);
             return true;
