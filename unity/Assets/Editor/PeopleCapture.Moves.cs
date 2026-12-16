@@ -14,16 +14,16 @@ namespace AntepMuseum.Editor
 {
     internal static partial class PeopleCapture
     {
-        // ------------------------------------------------------------------ starts, stops and turns (REPAIR 25 Nov 2026)
+        // ------------------------------------------------------------------ starts, stops and turns 
 
         /// <summary>
-        /// REPAIR 25 Nov 2026 (the team: "the walk still does not feel smooth"; the review: starts, stops and turns were never
-        /// checked). The player's own body on the hall's open floor, moved by the game's motor (VisitorMotor and the real
+        /// Automated locomotion smoothness probe covering starts, stops, turns, and running decelerations.
+        /// Steps the player rig on open hall floor via VisitorMotor and the real
         /// CharacterController) and animated by its own VisitorWalk and controller, stepped at 60 Hz through a start and a stop,
         /// a quarter turn, a turn back and a run that stops. For each part: how far a foot that stands flat slides on the floor
         /// (cm/s, on average and at worst over a tenth of a second), how often neither foot is near the floor while walking, and
         /// a strip of side views (moves_&lt;part&gt;_NN.jpg). -peopleEvening plays the evening's first calm walk instead.
-        ///   bash Tools/unity_batch.sh walk-moves AntepMuseum.Editor.PeopleCapture.WalkMoves [-peopleTag walk-moves] [-peopleEvening]
+        /// bash Tools/unity_batch.sh walk-moves AntepMuseum.Editor.PeopleCapture.WalkMoves [-peopleTag walk-moves] [-peopleEvening]
         /// </summary>
         public static void WalkMoves()
         {
@@ -36,6 +36,7 @@ namespace AntepMuseum.Editor
             written = 0;
             var main = EditorSceneManager.OpenScene("Assets/Scenes/Campaign/Memory.unity", OpenSceneMode.Single);
             EditorSceneManager.OpenScene($"Assets/Scenes/Campaign/Museum{hallId:00}.unity", OpenSceneMode.Additive);
+            EditorSceneManager.OpenScene("Assets/Scenes/Campaign/Museum00.unity", OpenSceneMode.Additive);
             SceneManager.SetActiveScene(main);
             var route = JsonUtility.FromJson<MuseumRoute>(File.ReadAllText("Assets/Models/Campaign/Route.json"));
             route.Prepare();
@@ -92,6 +93,7 @@ namespace AntepMuseum.Editor
             var points = new[] { BoneOf(HumanBodyBones.LeftFoot), BoneOf(HumanBodyBones.LeftToes) ?? BoneOf(HumanBodyBones.LeftFoot), BoneOf(HumanBodyBones.RightFoot), BoneOf(HumanBodyBones.RightToes) ?? BoneOf(HumanBodyBones.RightFoot) };
             float facing = Mathf.Atan2(line.x, line.z) * Mathf.Rad2Deg;
             var notes = new StringBuilder();
+            var trace = new StringBuilder("action,t,speed,ankleL,toeL,ankleR,toeR,ankleLx,ankleLz,ankleRx,ankleRz,phase,rootY,floorY,toeLY,toeRY\n");
             notes.AppendLine($"walk moves in hall {hallId} on open floor {spot} ({room:F1} m clear along {line}); {(evening ? "the evening's first calm walk, played by the root's travel" : "the walk as generated")}; " +
                              "a foot is flat while its ankle and toes are both within 1.5 cm of the lowest they get in the part");
 
@@ -101,7 +103,10 @@ namespace AntepMuseum.Editor
                 ("start-stop", 3.6f, t => (t >= .3f && t < 2.3f ? Vector2.up : Vector2.zero, false), .2f, 3.0f),
                 ("quarter-turn", 3.2f, t => (t < 1.4f ? Vector2.up : Vector2.right, false), 1.1f, 2.4f),
                 ("turn-back", 3.2f, t => (t < 1.4f ? Vector2.up : Vector2.down, false), 1.1f, 2.6f),
-                ("run-stop", 3.0f, t => (t >= .2f && t < 1.8f ? Vector2.up : Vector2.zero, t < 1.8f), 1.4f, 2.6f),
+                // The long run reaches the seam with the outdoor scene. Exercise both
+                // that edge and a full sprint stopping on the continuous paving.
+                ("run-brake-flat", 2.9f, t => (t >= .2f && t < 1.29f ? Vector2.up : Vector2.zero, t < 1.29f), .89f, 2.09f),
+                ("run-stop", 3.0f, t => (t >= .2f && t < 1.60f ? Vector2.up : Vector2.zero, t < 1.60f), 1.2f, 2.4f),
             };
             try
             {
@@ -132,6 +137,8 @@ namespace AntepMuseum.Editor
                         ground.Apply(figure.transform, 0f, 0f, true, Physics.DefaultRaycastLayers, step);
                         for (int k = 0; k < 4; k++) feet[f, k] = points[k].position;
                         speed[f] = motor.PlanarSpeed;
+                        bool hitFloor=Physics.Raycast(owner.transform.position + Vector3.up*.29f,Vector3.down,out var under,.89f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                        trace.AppendLine(FormattableString.Invariant($"{name},{t:F4},{speed[f]:F3},{feet[f,0].y-owner.transform.position.y:F4},{feet[f,1].y-owner.transform.position.y:F4},{feet[f,2].y-owner.transform.position.y:F4},{feet[f,3].y-owner.transform.position.y:F4},{feet[f,0].x:F4},{feet[f,0].z:F4},{feet[f,2].x:F4},{feet[f,2].z:F4},{Mathf.Repeat(figure.GetCurrentAnimatorStateInfo(0).normalizedTime,1):F4},{owner.transform.position.y:F4},{(hitFloor?under.point.y:float.NaN):F4},{feet[f,1].y:F4},{feet[f,3].y:F4}"));
                         if (t >= from && t <= to && f % 6 == 0)
                         {
                             Refresh(figure);
@@ -172,6 +179,7 @@ namespace AntepMuseum.Editor
             }
             finally
             {
+                File.WriteAllText(Path.Combine(folder, "poses.csv"), trace.ToString());
                 File.WriteAllText(Path.Combine(folder, "Measures-moves.txt"), notes.ToString());
                 Object.DestroyImmediate(rig);
                 Object.DestroyImmediate(fill.gameObject);

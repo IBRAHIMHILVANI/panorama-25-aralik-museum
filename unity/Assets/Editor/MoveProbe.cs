@@ -12,32 +12,32 @@ using Object = UnityEngine.Object;
 namespace AntepMuseum.Editor
 {
     /// <summary>
-    /// MOVE 25 Nov 2026 (the team, after playing on the iPhone: the stairs up to the panorama "broke" and he ended up off
+    /// (the team, after playing on the iPhone: the stairs up to the panorama "broke" and he ended up off
     /// the path). Steps the game's own motor (VisitorMotor, the real CharacterController) and the game's own camera
     /// (VisitorCamera) with a fixed time step outside play mode, in the generated halls, and writes what happened:
     ///
-    ///   climbs     every stair and ramp of the recorded route, found from the route itself: the colliders around it, then
-    ///              the capsule driven up and down it at walking and running pace, on the line and beside it, with and
-    ///              without jumping; how far above or below the route's floor it ever stood, what it stood on, whether
-    ///              it got through
-    ///   view       the shoulder camera following a walk up each climb: pictures, and every moment the line from the
-    ///              figure to the lens crossed something drawn (a wall or ceiling the boom does not know about)
-    ///   jumps      the whole route: at sample after sample, beside the line, a run toward each side and ahead, once walking
-    ///              and once jumping; every place the capsule ended up standing higher than a kerb above the route's floor (and
-    ///              on what), or fell off an edge, with a picture of the first case of each
-    ///   route      the shoulder camera along the whole route: every drawn mesh without a collider that came between the
-    ///              figure and the lens
+    /// climbs every stair and ramp of the recorded route, found from the route itself: the colliders around it, then
+    /// the capsule driven up and down it at walking and running pace, on the line and beside it, with and
+    /// without jumping; how far above or below the route's floor it ever stood, what it stood on, whether
+    /// it got through
+    /// view the shoulder camera following a walk up each climb: pictures, and every moment the line from the
+    /// figure to the lens crossed something drawn (a wall or ceiling the boom does not know about)
+    /// jumps the whole route: at sample after sample, beside the line, a run toward each side and ahead, once walking
+    /// and once jumping; every place the capsule ended up standing higher than a kerb above the route's floor (and
+    /// on what), or fell off an edge, with a picture of the first case of each
+    /// route the shoulder camera along the whole route: every drawn mesh without a collider that came between the
+    /// figure and the lens
     ///
-    ///   edges      every climb of the route, at its head and at its foot, both ways: a walking and a running jump taken 0.3 m and
-    ///              0.9 m before the edge; the least ground speed in the air (a jump the guard stops dead shows 0), the time in
-    ///              the air, how far from the take-off and how much higher or lower it came down, and whether the drive then got
-    ///              through (REPAIR 25 Nov 2026, after the review found running jumps stopping dead at stair edges)
-    ///   stair      the panorama stair from above with the tracks of runs that once left it (stair_map_*.jpg)
-    ///   steer      the one-thumb steering on flat ground: how the view follows a sideways push (steer.png)
-    ///   hud        the play HUD drawn outside play on a phone (2556 x 1179) and a 16:9 screen, the stick at rest, walking,
-    ///              running past its rim and holding the run on its mark (hud_*.jpg), and every overlap of two controls
+    /// edges every climb of the route, at its head and at its foot, both ways: a walking and a running jump taken 0.3 m and
+    /// 0.9 m before the edge; the least ground speed in the air (a jump the guard stops dead shows 0), the time in
+    /// the air, how far from the take-off and how much higher or lower it came down, and whether the drive then got
+    /// through (, after the review found running jumps stopping dead at stair edges)
+    /// stair the panorama stair from above with the tracks of runs that once left it (stair_map_*.jpg)
+    /// steer the one-thumb steering on flat ground: how the view follows a sideways push (steer.png)
+    /// hud the play HUD drawn outside play on a phone (2556 x 1179) and a 16:9 screen, the stick at rest, walking,
+    /// running past its rim and holding the run on its mark (hud_*.jpg), and every overlap of two controls
     ///
-    ///   bash Tools/unity_batch.sh move-probe AntepMuseum.Editor.MoveProbe.Run [-moveOnly climbs,view,jumps,route,edges,stair,steer,hud] [-moveTag move]
+    /// bash Tools/unity_batch.sh move-probe AntepMuseum.Editor.MoveProbe.Run [-moveOnly climbs,view,jumps,route,edges,stair,steer,hud] [-moveTag move]
     /// Logs/move-probe.txt and Logs/look/move/&lt;tag&gt;/*.jpg.
     /// </summary>
     internal static class MoveProbe
@@ -752,7 +752,7 @@ namespace AntepMuseum.Editor
                     Shoot("run-held");
                     Thumb(new Vector2(-.6f, .4f), false);
                     Shoot("run-held-steering");
-                    // REPAIR 25 Nov 2026: a held run goes on hands-free once the thumb lifts, and a new touch on the stick ends it.
+                    // a held run goes on hands-free once the thumb lifts, and a new touch on the stick ends it.
                     move.OnPointerUp(finger);
                     Shoot("run-held-hands-free");
                     Thumb(new Vector2(0f, .1f), true);

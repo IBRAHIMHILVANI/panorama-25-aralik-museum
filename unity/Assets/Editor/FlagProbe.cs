@@ -14,7 +14,7 @@ namespace AntepMuseum.Editor
     /// the breeze from two places by stepping the breeze clock the way CourtyardBreeze does in play, and writes the
     /// frames to Logs/flags (view_a_NN.jpg, view_b_NN.jpg).
     ///
-    ///   bash Tools/unity_batch.sh flag-probe AntepMuseum.Editor.FlagProbe.Run [-flagFrames 72]
+    /// bash Tools/unity_batch.sh flag-probe AntepMuseum.Editor.FlagProbe.Run [-flagFrames 72]
     /// </summary>
     internal static class FlagProbe
     {

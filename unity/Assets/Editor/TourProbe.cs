@@ -14,19 +14,19 @@ using Object = UnityEngine.Object;
 namespace AntepMuseum.Editor
 {
     /// <summary>
-    /// Automated verification of free-roam and multi-speed guided tour playback. Checks the two tours outside
+    /// Checks the two tours outside
     /// play, with the game's own numbers and interface:
-    ///   route   every hall open, every rope gate told "open" as a tour tells it (MuseumGate.Set(true), MuseumGame.GatesApply),
-    ///           and the visitor's capsule swept from the free tour's start (MuseumGame.TourStart) to the panorama
-    ///   ride    how long the guided ride takes at each speed of its bar (MuseumGame.GuidePace, GuideSpeeds), whole and in the station
-    ///   hud     the guided ride's bar with the stick beside it, and the free tour's HUD (the stops button shows a map), on a phone
-    ///           (2556 x 1179), a 16:9 screen and a 4:3 tablet, with every pair of controls that meet
-    ///   start   what the free tour opens on: the courtyard from the start sample
+    /// route every hall open, every rope gate told "open" as a tour tells it (MuseumGate.Set(true), MuseumGame.GatesApply),
+    /// and the visitor's capsule swept from the free tour's start (MuseumGame.TourStart) to the panorama
+    /// ride how long the guided ride takes at each speed of its bar (MuseumGame.GuidePace, GuideSpeeds), whole and in the station
+    /// hud the guided ride's bar with the stick beside it, and the free tour's HUD (the stops button shows a map), on a phone
+    /// (2556 x 1179), a 16:9 screen and a 4:3 tablet, with every pair of controls that meet
+    /// start what the free tour opens on: the courtyard from the start sample
     ///
-    ///   bash Tools/unity_batch.sh tour-probe AntepMuseum.Editor.TourProbe.Run [-tourTag after]
+    /// bash Tools/unity_batch.sh tour-probe AntepMuseum.Editor.TourProbe.Run [-tourTag after]
     /// Logs/tour-probe.txt and Logs/look/tour/&lt;tag&gt;/*.jpg.
     /// </summary>
-    internal static class TourProbe
+    internal static partial class TourProbe
     {
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         private static string folder;
@@ -71,12 +71,15 @@ namespace AntepMuseum.Editor
         {
             EditorSceneManager.OpenScene("Assets/Scenes/Campaign/Memory.unity", OpenSceneMode.Single);
             for (int i = 0; i < 9; i++) EditorSceneManager.OpenScene($"Assets/Scenes/Campaign/Museum{i:00}.unity", OpenSceneMode.Additive);
+            var gates = Object.FindObjectsByType<MuseumGate>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var gate in gates) gate.Set(true);
+            int holding = gates.Count(g => g.Holds);
             int blocked = RouteProbe.Scan(start, int.MaxValue, "tour-route-probe.txt");
             var sites = Object.FindObjectsByType<MuseumSite>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             int exhibits = sites.Count(s => s.action == SiteAction.Exhibit), ahead = sites.Count(s => s.action == SiteAction.Exhibit && s.sample >= start);
-            report.AppendLine($"route from #{start} to #{route.samples.Length - 1}: {blocked} blocked segments" +
+            report.AppendLine($"route from #{start} to #{route.samples.Length - 1} with all {gates.Length} gates told open ({holding} still holding): {blocked} blocked segments" +
                               (RouteProbe.LastBlockers.Length > 0 ? " by " + string.Join("; ", RouteProbe.LastBlockers) : "") +
-                              $"; museum exhibit cards on the halls: {exhibits}, of them {ahead} at or after the start sample");
+                              $"; museum cards on the halls: {exhibits}, of them {ahead} at or after the start sample");
         }
 
         private static void Start(MuseumRoute route, int start)

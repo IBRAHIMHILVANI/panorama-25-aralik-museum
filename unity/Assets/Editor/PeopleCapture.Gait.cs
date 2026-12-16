@@ -14,7 +14,7 @@ namespace AntepMuseum.Editor
 {
     internal static partial class PeopleCapture
     {
-        // ------------------------------------------------------------------ how a walk reads (WALK 25 Nov 2026, evening)
+        // ------------------------------------------------------------------ how a walk reads (, evening)
 
         /// <summary>One posed moment of a walk in the walker's own frame: x to its right, y up, z ahead, metres from its origin.</summary>
         private struct GaitPose
@@ -80,7 +80,7 @@ namespace AntepMuseum.Editor
         /// for each, the numbers of <see cref="GaitSummary"/> over 48 moments of one cycle, and pictures at 8 moments from the
         /// shoulder camera (gait_&lt;name&gt;_behind_N), from straight behind at hip height (_back_N) and from the side (_side_N).
         /// Logs/look/people/&lt;tag&gt;/Measures-gait.txt.
-        ///   bash Tools/unity_batch.sh gait-study AntepMuseum.Editor.PeopleCapture.GaitStudy [-peopleTag gait-study]
+        /// bash Tools/unity_batch.sh gait-study AntepMuseum.Editor.PeopleCapture.GaitStudy [-peopleTag gait-study]
         /// </summary>
         public static void GaitStudy()
         {
@@ -200,7 +200,7 @@ namespace AntepMuseum.Editor
             Debug.Log($"GAIT STUDY: {written} images in {folder}\n{notes}");
         }
 
-        /// <summary>REPAIR 25 Nov 2026: the evening's first calm walk (before the stride, the head and Plant), for comparison.</summary>
+        /// <summary>the evening's first calm walk (before the stride, the head and Plant), for comparison.</summary>
         internal static MotionForge.Calming Evening
         {
             get { var evening = MotionForge.GrandsonWalk; evening.turn = .7f; evening.stride = 0f; evening.head = 0f; return evening; }
@@ -208,7 +208,7 @@ namespace AntepMuseum.Editor
 
         /// <summary>
         /// The calmed walks the study compares with the walk as baked: the grandson's walk as shipped, the evening's first calm
-        /// walk (REPAIR 25 Nov 2026: short steps, not set down on its feet) and a shorter and a longer step than the shipped one.
+        /// walk (short steps, not set down on its feet) and a shorter and a longer step than the shipped one.
         /// </summary>
         private static IEnumerable<(string name, AnimationClip from, MotionForge.Calming calming, bool planted)> StudyRecipes(AnimationClip walk, AnimationClip formal)
         {

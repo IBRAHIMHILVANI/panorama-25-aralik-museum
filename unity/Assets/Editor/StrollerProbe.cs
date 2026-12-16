@@ -14,7 +14,7 @@ namespace AntepMuseum.Editor
     /// metres (stroller_&lt;hall&gt;_&lt;n&gt;.jpg), and the hall from above with every line marked: yellow balls for
     /// the points, red for the stops, blue blocks for what is looked at (map_&lt;hall&gt;.jpg).
     ///
-    ///   bash Tools/unity_batch.sh stroller-probe AntepMuseum.Editor.StrollerProbe.Run
+    /// bash Tools/unity_batch.sh stroller-probe AntepMuseum.Editor.StrollerProbe.Run
     /// </summary>
     internal static class StrollerProbe
     {
@@ -42,7 +42,7 @@ namespace AntepMuseum.Editor
                     if (other != camera) other.enabled = false;
                 var visitor = main.GetRootGameObjects().FirstOrDefault(o => o.name == "Museum visitor");
                 if (visitor) foreach (var renderer in visitor.GetComponentsInChildren<Renderer>(true)) renderer.forceRenderingOff = true;
-                // Hall loaded with ambient strollers active.
+                foreach (var keeper in hall.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<MuseumKeeper>(true))) keeper.Set(true, true);
 
                 var paint = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
                 Material Tint(Color colour) { var m = new Material(paint); m.SetColor("_BaseColor", colour); return m; }
@@ -123,7 +123,7 @@ namespace AntepMuseum.Editor
         /// forty seconds with a visitor standing on its line (at the far end from where it is) and half a minute after they have left.
         /// Logs what each did and fails if one leaves its line, never walks, walks into the visitor or does not go on.
         ///
-        ///   bash Tools/unity_batch.sh stroller-sim AntepMuseum.Editor.StrollerProbe.Simulate
+        /// bash Tools/unity_batch.sh stroller-sim AntepMuseum.Editor.StrollerProbe.Simulate
         /// </summary>
         public static void Simulate()
         {

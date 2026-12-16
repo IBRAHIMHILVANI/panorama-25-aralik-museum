@@ -18,18 +18,18 @@ namespace AntepMuseum.Editor
     /// under the lighting of the hall the cast put them in. Opens the generated scenes as
     /// <see cref="LookCapture"/> does and writes to Logs/look/people/&lt;tag&gt;:
     ///
-    ///   place_*      the person where the cast put them: from the visitor's eye on the walking route,
-    ///                and from 1.2 m as in a conversation (standing, talking, giving), the head turned to
-    ///                the visitor by the ENGINE's own look-at (the IK pass VisitorWalk drives)
-    ///   stance_*     on open floor in the same hall: the standing motion of generated people against the
-    ///                game's own Idle, talking and the gestures, front and side; ankles, soles and face in Measures
-    ///   &lt;clip&gt;_&lt;moment&gt;_&lt;view&gt;   (part "motion") every clip, whole figure and close views of the joints
-    ///   pair_*       (part "pair") beside the library mannequin in the same pose
-    ///   Try*         (part "try") posed by clips of the motion library that the game does not bake
-    ///   Measures.txt the numbers behind the pictures
+    /// place_* the person where the cast put them: from the visitor's eye on the walking route,
+    /// and from 1.2 m as in a conversation (standing, talking, giving), the head turned to
+    /// the visitor by the ENGINE's own look-at (the IK pass VisitorWalk drives)
+    /// stance_* on open floor in the same hall: the standing motion of generated people against the
+    /// game's own Idle, talking and the gestures, front and side; ankles, soles and face in Measures
+    /// &lt;clip&gt;_&lt;moment&gt;_&lt;view&gt; (part "motion") every clip, whole figure and close views of the joints
+    /// pair_* (part "pair") beside the library mannequin in the same pose
+    /// Try* (part "try") posed by clips of the motion library that the game does not bake
+    /// Measures.txt the numbers behind the pictures
     ///
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Run
-    ///         [-peopleId katip_sabri] [-peopleTag sabri] [-peopleOnly place,stance,motion,pair,try] [-peopleHall 3] [-peopleFill 0.5]
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Run
+    /// [-peopleId katip_sabri] [-peopleTag sabri] [-peopleOnly place,stance,motion,pair,try] [-peopleHall 3] [-peopleFill 0.5]
     ///
     /// Run without -nographics. Regenerate the scenes first (CampaignScenes.Verify) so the person is cast.
     /// Default parts: place and stance.
@@ -124,6 +124,8 @@ namespace AntepMuseum.Editor
             var guides = hall.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Animator>(true)).Where(a => a.GetComponent<VisitorWalk>()).ToArray();
             int stance = 0;
             foreach (var guide in guides) Pose(guide, "Idle", .13f + .21f * (stance++ % 4));
+            foreach (var keeper in hall.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<MuseumKeeper>(true)))
+                keeper.Set(true, true);
 
             var rig = new GameObject("People capture", typeof(Camera));
             camera = rig.GetComponent<Camera>();
@@ -204,13 +206,13 @@ namespace AntepMuseum.Editor
         /// <summary>
         /// The player's own figure, whoever plays it (a generated person or the mannequin), in every clip it plays, with
         /// the game's controller and the visitor's own foot grounding and lean (<see cref="VisitorGrounding"/>):
-        ///   visitor_&lt;clip&gt;_&lt;moment&gt;_behind      from the third-person shoulder camera, as the player sees it (hall light)
-        ///   ..._side_fill, ..._front_fill            the whole figure, with the review fill
-        ///   ..._head-back                            the back of the head from 0.9 m (hall light)
-        ///   ..._hip-back_fill                        the back of the hips and thighs from behind on the right, where a bag rides
-        ///   Measures-visitor.txt                     the motor's capsule and the figure's set-up, then soles and hips per pose
+        /// visitor_&lt;clip&gt;_&lt;moment&gt;_behind from the third-person shoulder camera, as the player sees it (hall light)
+        /// ..._side_fill, ..._front_fill the whole figure, with the review fill
+        /// ..._head-back the back of the head from 0.9 m (hall light)
+        /// ..._hip-back_fill the back of the hips and thighs from behind on the right, where a bag rides
+        /// Measures-visitor.txt the motor's capsule and the figure's set-up, then soles and hips per pose
         /// On open floor in -peopleHall (default 2); with -peopleHall 0 the seated pose is taken where the tram ride seats the visitor.
-        ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Run -peopleOnly visitor [-peopleHall 2] [-peopleTag t] [-peopleClips walk,sit]
+        /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Run -peopleOnly visitor [-peopleHall 2] [-peopleTag t] [-peopleClips walk,sit]
         /// </summary>
         public static void Visitor()
         {
@@ -234,6 +236,8 @@ namespace AntepMuseum.Editor
 
             foreach (var guide in hall.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Animator>(true)).Where(a => a.GetComponent<VisitorWalk>()))
                 Pose(guide, "Idle", .13f);
+            foreach (var keeper in hall.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<MuseumKeeper>(true)))
+                keeper.Set(true, true);
             var rig = new GameObject("People capture", typeof(Camera));
             camera = rig.GetComponent<Camera>();
             camera.nearClipPlane = .05f; camera.farClipPlane = 460f;
@@ -353,14 +357,14 @@ namespace AntepMuseum.Editor
         // ------------------------------------------------------------------ the walk, filmed and measured
 
         /// <summary>
-        /// The player's walk as a film and as numbers (WALK 25 Nov 2026). For each gait the motor can ask for (stroll, walk,
+        /// The player's walk as a film and as numbers . For each gait the motor can ask for (stroll, walk,
         /// jog, run) the figure is carried along a straight piece of the hall's route at that speed while its own controller
         /// plays one whole cycle in -peopleFrames steps (default 24), posed and grounded as the game does it. Written to
         /// Logs/look/people/&lt;tag&gt;: film_&lt;gait&gt;_behind_NN.jpg (the shoulder camera) and film_&lt;gait&gt;_side_NN.jpg, ready
         /// for ffmpeg, and Measures-film.txt: step length, steps a minute, how far the standing foot slides on the floor,
         /// how much the hips rise and fall, how far the hands swing, how much the shoulders turn against the hips.
         ///
-        ///   bash Tools/unity_batch.sh walk-film AntepMuseum.Editor.PeopleCapture.WalkFilm [-peopleHall 2] [-peopleTag walk-film] [-peopleFrames 24]
+        /// bash Tools/unity_batch.sh walk-film AntepMuseum.Editor.PeopleCapture.WalkFilm [-peopleHall 2] [-peopleTag walk-film] [-peopleFrames 24]
         /// </summary>
         public static void WalkFilm()
         {
@@ -402,7 +406,7 @@ namespace AntepMuseum.Editor
             var walk = new SerializedObject(cast.GetComponent<VisitorWalk>());
             float G(string name) => walk.FindProperty("gait." + name).floatValue;
             float walkSpeed = G("walkSpeed"), jogSpeed = G("jogSpeed"), idleLength = G("idleLength"), walkLength = G("walkLength"), jogLength = G("jogLength");
-            // REPAIR 25 Nov 2026: the ground the walk's feet cover at unit playback, as VisitorWalk.Natural takes it.
+            // the ground the walk's feet cover at unit playback, as VisitorWalk.Natural takes it.
             float cover = G("walkCover") > .2f ? G("walkCover") : walkSpeed;
             // -peopleEvening films the evening's first calm walk instead (short steps, not set down on its feet, played by the
             // root's travel), for a before and after on the same measures.
@@ -522,7 +526,7 @@ namespace AntepMuseum.Editor
                         twist[i] = Vector3.SignedAngle(thighs, shoulders, Vector3.up);
                         poses[i] = ReadGait(figure, at, ahead);
 
-                        // The shoulder camera as the game frames it indoors (VisitorCamera, CAMERA 25 Nov 2026), looking 8 degrees down.
+                        // The shoulder camera as the game frames it indoors (VisitorCamera,), looking 8 degrees down.
                         VisitorCamera.Shoulder(false, out float boom, out float aside, out float up, out float lens, out float pivotHeight, out float tilt);
                         Quaternion aim = facing * Quaternion.Euler(8f, 0f, 0f);
                         Vector3 pivot = at + Vector3.up * pivotHeight;
@@ -546,7 +550,7 @@ namespace AntepMuseum.Editor
                         slid += Flat(feet[next, foot] - feet[i, foot]).magnitude;
                         stood += cycle / frames;
                     }
-                    // REPAIR 25 Nov 2026: the lower ankle also counts a foot rolling over its toes. A foot that stands flat (ankle and
+                    // the lower ankle also counts a foot rolling over its toes. A foot that stands flat (ankle and
                     // toes both within 1.5 cm of the lowest they get) must not move at all: that is the slide the eye sees.
                     float flatSlid = 0f, flatStood = 0f;
                     for (int foot = 0; foot < 2; foot++)
@@ -687,7 +691,7 @@ namespace AntepMuseum.Editor
         /// body frame Unity reads from each avatar's own T-pose, and where pelvis, spine and limbs
         /// point in the standing clip. Writes to the log only.
         ///
-        ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Frames
+        /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.PeopleCapture.Frames
         /// </summary>
         public static void Frames()
         {
@@ -831,9 +835,9 @@ namespace AntepMuseum.Editor
         /// the two capsules allow today, then 1.2 and 1.6) and is turned to them; the person is posed by the engine,
         /// talking, with the look-at VisitorWalk asks for while engaged (-peopleBody, -peopleHead override its body and
         /// head shares); the camera is the two-shot the game's own FrameShot chooses for that pair.
-        ///   talk_&lt;gap&gt;_two-shot    the game's own shot
-        ///   talk_&lt;gap&gt;_eye         through the visitor's eyes (a board or a panel leaves the walking view up)
-        ///   talk_&lt;gap&gt;_side_fill   both figures from the side: how far apart they stand, how far the person leans
+        /// talk_&lt;gap&gt;_two-shot the game's own shot
+        /// talk_&lt;gap&gt;_eye through the visitor's eyes (a board or a panel leaves the walking view up)
+        /// talk_&lt;gap&gt;_side_fill both figures from the side: how far apart they stand, how far the person leans
         /// </summary>
         private static void Talk(Animator cast, GameObject visitor, Animator player, Scene hall, MuseumRoute route, int hallId, StringBuilder notes)
         {

@@ -13,7 +13,7 @@ namespace AntepMuseum.Editor
     /// clips. Every character with a Humanoid avatar then shares one motion set
     /// with engine retargeting, which replaces the hand-made offline transfer.
     ///
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.MotionForge.Run
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.MotionForge.Run
     /// </summary>
     internal static class MotionForge
     {
@@ -99,7 +99,7 @@ namespace AntepMuseum.Editor
         /// Bakes only the clips of <see cref="Wanted"/> that are not in the index yet, on the avatar that already exists,
         /// and adds them to the index. Nothing baked earlier is rewritten and the avatar keeps its identity, so scenes,
         /// people and the override controllers that point at them stay valid.
-        ///   bash Tools/unity_batch.sh motion-add AntepMuseum.Editor.MotionForge.AddMissing
+        /// bash Tools/unity_batch.sh motion-add AntepMuseum.Editor.MotionForge.AddMissing
         /// </summary>
         public static void AddMissing()
         {
@@ -257,17 +257,17 @@ namespace AntepMuseum.Editor
             /// <summary>Share of the spine, head and arms taken from <c>upperFrom</c> (a walk of the same timing).</summary>
             public float upper;
             /// <summary>
-            /// REPAIR 25 Nov 2026. Added share of the legs' and arms' swing about their average (the hips' and shoulders'
+            /// Added share of the legs' and arms' swing about their average (the hips' and shoulders'
             /// Front-Back muscles; the knees and ankles take half of it): .3 makes every step about 30 % longer at the same
             /// timing. The body is then set down so that the lowest foot meets the floor as in the walk it was made from (Plant).
             /// </summary>
             public float stride;
-            /// <summary>REPAIR 25 Nov 2026. Added to the neck's and the head's Nod Down-Up muscles: plus lifts the face (.25 is about 10 degrees each).</summary>
+            /// <summary>Added to the neck's and the head's Nod Down-Up muscles: plus lifts the face (.25 is about 10 degrees each).</summary>
             public float head;
         }
 
         /// <summary>
-        /// WALK 25 Nov 2026 (evening). The grandson's walk, chosen with PeopleCapture.GaitStudy on his own figure. The library
+        /// The grandson's walk, chosen with PeopleCapture.GaitStudy on his own figure. The library
         /// walk rocks the upper body from side to side (shoulders roll 6 deg, the trunk leans 3.3 deg each way, the head
         /// travels 6 cm) and carries the hands in front of the hips with the elbows bent; the formal walk of the same library,
         /// which keeps the same time, holds the trunk still and lets the arms hang but swings them only 8 to 13 cm. Half of
@@ -428,7 +428,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// REPAIR 25 Nov 2026. The mannequin the clip speeds were measured on (<see cref="Source"/> with <see cref="AvatarPath"/>),
+        /// The mannequin the clip speeds were measured on (<see cref="Source"/> with <see cref="AvatarPath"/>),
         /// at the origin facing +Z, posed by a humanoid clip at a moment: where its ankles and toes are, in metres.
         /// </summary>
         private sealed class Mannequin : IDisposable
@@ -480,7 +480,7 @@ namespace AntepMuseum.Editor
             Enumerable.Range(0, moments).Select(i => mannequin.Pose(clip, clip.length * i / moments)).ToArray();
 
         /// <summary>
-        /// REPAIR 25 Nov 2026. Sets <paramref name="made"/> (a walk made from <paramref name="from"/> with wider steps) down so that
+        /// Sets <paramref name="made"/> (a walk made from <paramref name="from"/> with wider steps) down so that
         /// in every pose its lowest sole is as high as the lowest sole of <paramref name="from"/>: a longer leg swing at the same
         /// hip height would otherwise lift the feet off the floor at each heel strike and push them into it in between.
         /// </summary>
@@ -504,7 +504,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// REPAIR 25 Nov 2026. The ground a walk's feet really cover at unit playback, in metres a second on the mannequin: how
+        /// The ground a walk's feet really cover at unit playback, in metres a second on the mannequin: how
         /// fast a foot that stands flat (ankle and toes both within 1.5 cm of the floor) travels backward under the body. A
         /// figure that moves at this pace times its playback keeps its standing foot still on the floor (VisitorGait.walkCover).
         /// </summary>
@@ -530,10 +530,10 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// REPAIR 25 Nov 2026. Numbers for choosing the grandson's stride: for the baked walk, the calm walk as shipped and calm
+        /// Numbers for choosing the grandson's stride: for the baked walk, the calm walk as shipped and calm
         /// walks with wider steps, the ground the feet cover at unit playback (Cover), the step that gives at the motor's walking
         /// pace and how many steps a minute, the hips' Front-Back range, and how far the lowest sole strays from the floor.
-        ///   bash Tools/unity_batch.sh stride-study AntepMuseum.Editor.MotionForge.StrideStudy
+        /// bash Tools/unity_batch.sh stride-study AntepMuseum.Editor.MotionForge.StrideStudy
         /// </summary>
         public static void StrideStudy()
         {

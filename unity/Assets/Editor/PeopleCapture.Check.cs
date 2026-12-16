@@ -13,7 +13,7 @@ namespace AntepMuseum.Editor
 {
     internal static partial class PeopleCapture
     {
-        // ------------------------------------------------------------------ every person at once (LOOK 25 Nov 2026)
+        // ------------------------------------------------------------------ every person at once 
 
         // The poses the game gives a standing person (the game's own controller and look-at, as Engine does it):
         // standing with nobody near, standing while the visitor comes near, talking, and the gestures of a scene (Show on a
@@ -42,7 +42,7 @@ namespace AntepMuseum.Editor
         /// also walk the halls as strollers (the grandson and the attendant), the walk at a stroller's pace. Numbers per pose
         /// in Measures-check.txt: the soles against the floor, the head's tilt and turn against the shoulders, the elbows'
         /// bend and how far each hand sinks into the body (a hand through the body shows there), and the figure's height.
-        ///   bash Tools/unity_batch.sh people-check AntepMuseum.Editor.PeopleCapture.Check [-peopleTag check] [-peopleIds torun,nermin] [-peopleNoticeBody 0.26]
+        /// bash Tools/unity_batch.sh people-check AntepMuseum.Editor.PeopleCapture.Check [-peopleTag check] [-peopleIds torun,nermin] [-peopleNoticeBody 0.26]
         /// Pictures in Logs/look/people/&lt;tag&gt;/&lt;id&gt;_*.jpg.
         /// </summary>
         public static void Check()
@@ -178,7 +178,7 @@ namespace AntepMuseum.Editor
                     float stride = Mathf.Max(.2f, figure.transform.lossyScale.y * (figure.isHuman ? figure.humanScale : measured) / Mathf.Max(.2f, measured));
                     float blend = Mathf.Min(VisitorWalk.BlendFor(.8f / stride, walkSpeed, jogSpeed), jogSpeed);
                     var ground = new VisitorGrounding();
-                    // REPAIR 25 Nov 2026: the walk the strollers in this body really walk (their own controller, CharacterCast.Walker).
+                    // the walk the strollers in this body really walk (their own controller, CharacterCast.Walker).
                     var strolling = Object.FindObjectsByType<MuseumStroller>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                         .Select(m => m.figure ? m.figure.GetComponent<Animator>() : null).FirstOrDefault(a => a && a.avatar == figure.avatar);
                     if (strolling) figure.runtimeAnimatorController = strolling.runtimeAnimatorController;
@@ -204,7 +204,7 @@ namespace AntepMuseum.Editor
         }
 
         /// <summary>
-        /// LOOK 26 Nov 2026: the visitor at a site, as the player sees them. A site hands the visitor a point 1.25 m over
+        /// the visitor at a site, as the player sees them. A site hands the visitor a point 1.25 m over
         /// itself to look at (MuseumSite.Point) and the visitor stands right at it; the play run's frames showed the
         /// visitor with no head from the shoulder camera there. Each place is shot standing and turning a key, with the
         /// point as the site gives it ("before") and as <see cref="VisitorWalk.Within"/> hands it on ("after"), from the

@@ -15,22 +15,23 @@ using Object = UnityEngine.Object;
 namespace AntepMuseum.Editor
 {
     /// <summary>
-    /// Automated hall luminance, shadow-budget, and exposure verification probe.
+    /// Offscreen luminance verification probe for 1920 memory transitions and the Panorama Dome under
+    /// mobile High-tier lamp budgets. Captures outside Play Mode what the
     /// player sees where these two things happen, with the game's own camera rig, atmosphere and lamp rig under the iPhone's
     /// lamp budget, and MEASURES each picture, so a change to the light is judged by numbers as well as by eye:
     ///
-    ///   memory      each 1920 moment from where the player stands when it starts (the shoulder camera behind the visitor),
-    ///               today (Memory 0) and in 1920 (Memory 1) with the lantern at the moment's own hearth; moment 3 also from
-    ///               the ring camera of the three looks; moment 4 from its scripted shot with its set shown
-    ///   panorama    the panorama hall today: the stair coming up, the four neighbourhood places of the ring looking out at the
-    ///               painting, along the walkway and in across the platform, and the ring camera all the way round
+    /// memory each 1920 moment from where the player stands when it starts (the shoulder camera behind the visitor),
+    /// today (Memory 0) and in 1920 (Memory 1) with the lantern at the moment's own hearth; moment 3 also from
+    /// the ring camera of the three looks; moment 4 from its scripted shot with its set shown
+    /// panorama the panorama hall today: the stair coming up, the four neighbourhood places of the ring looking out at the
+    /// painting, along the walkway and in across the platform, and the ring camera all the way round
     ///
     /// Per picture (Logs/look/light/&lt;tag&gt;/Measures.txt): the luma of the sRGB picture (Rec. 709 weights) as mean,
     /// median and 10th percentile, the share of pixels near black (luma under 0.06) and dark (under 0.12), the share burnt
     /// out (over 0.96), and the same for three parts of the frame found by a second, flat-coloured render: the painted
     /// panorama canvas, people (every skinned figure) and everything else.
     ///
-    ///   bash Tools/unity_batch.sh light-probe AntepMuseum.Editor.HallLightProbe.Run [-lightTag before] [-lightOnly memory,panorama] [-lightLamps 26]
+    /// bash Tools/unity_batch.sh light-probe AntepMuseum.Editor.HallLightProbe.Run [-lightTag before] [-lightOnly memory,panorama] [-lightLamps 26]
     /// </summary>
     internal static class HallLightProbe
     {
@@ -57,10 +58,10 @@ namespace AntepMuseum.Editor
         public static void Run()
         {
             ShaderUtil.allowAsyncCompilation = false;
-            string only = Arg("-lightOnly") ?? "panorama";
+            string only = Arg("-lightOnly") ?? "memory,panorama";
             folder = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "look", "light", Arg("-lightTag") ?? "light");
             Directory.CreateDirectory(folder);
-            // High mobile tier of MuseumQuality: 26 active lamps, four shadow casters.
+            // Reference mobile hardware (iPhone) is the High tier of MuseumQuality: 26 lamps lit at once, four of them with shadows.
             MuseumLighting.LampBudget = int.TryParse(Arg("-lightLamps"), out int lamps) ? lamps : 26;
             MuseumLighting.ShadowBudget = 4;
             notes = new StringBuilder();
@@ -70,12 +71,70 @@ namespace AntepMuseum.Editor
             route.Prepare();
             try
             {
+                if (only.Contains("memory")) Memory(route);
                 if (only.Contains("panorama")) Panorama(route);
             }
             finally
             {
                 File.WriteAllText(Path.Combine(folder, "Measures.txt"), notes.ToString());
                 Debug.Log(notes.ToString());
+            }
+        }
+
+        // ------------------------------------------------------------------ the four moments
+
+        private static void Memory(MuseumRoute route)
+        {
+            // Moments 1 to 3: where the key is used (the step's own sample), toward the lantern, along the walk and back.
+            var moments = new (int moment, StepId step, int[] extra)[]
+            {
+                (1, StepId.Moment1, new[] { Quest.StoneFoot, Quest.StoneRoom }),
+                (2, StepId.Moment2, new[] { Quest.Steps[(int)StepId.YusufAsk].Sample, Quest.Steps[(int)StepId.HasanCart].Sample }),
+                (3, StepId.Moment3, new int[0]),
+            };
+            foreach (var (moment, step, extra) in moments)
+            {
+                var stage = Open(Quest.Steps[(int)step].Hall, route);
+                var past = Object.FindObjectsByType<MuseumPast>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(p => p.moment == moment);
+                if (!past || !past.hearth) { notes.AppendLine($"moment {moment}: no MuseumPast with a hearth"); continue; }
+                Vector3 hearth = past.hearth.position;
+                int at = Quest.Steps[(int)step].Sample;
+                notes.AppendLine($"\n== moment {moment} in hall {stage.room}: key used at #{at}, lantern at {hearth}");
+                Pair(stage, $"m{moment}_key_lantern", at, Heading(route.samples[at].Eye, hearth), hearth);
+                Pair(stage, $"m{moment}_key_ahead", at, Ahead(route, at), hearth);
+                Pair(stage, $"m{moment}_key_back", at, Ahead(route, at) + 180f, hearth);
+                foreach (int sample in extra)
+                {
+                    Pair(stage, $"m{moment}_at{sample}_ahead", sample, Ahead(route, sample), hearth);
+                    Pair(stage, $"m{moment}_at{sample}_lantern", sample, Heading(route.samples[sample].Eye, hearth), hearth);
+                }
+                if (moment == 3)
+                {
+                    // The three looks are taken from the ring camera while the hall stands in 1920.
+                    Ring(stage);
+                    foreach (float look in new[] { 0f, 90f, 180f, 270f })
+                        RingPair(stage, $"m3_ring{look:000}", look, hearth);
+                }
+            }
+            // Moment 4: the set in the stone room from its own shot.
+            {
+                var stage = Open(Quest.Steps[(int)StepId.Seal].Hall, route);
+                var past = Object.FindObjectsByType<MuseumPast>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(p => p.moment == 4);
+                if (past && past.shot)
+                {
+                    notes.AppendLine($"\n== moment 4 in hall {stage.room}: the scripted shot");
+                    past.Set(true);
+                    var halil = past.set ? past.set.GetComponentInChildren<Animator>(true) : null;
+                    if (halil) Pose(halil, "Interact", .5f);
+                    Hide(stage.owner, true);
+                    stage.camera.fieldOfView = 36f;      // MuseumMoments.MomentsSealLens
+                    stage.camera.transform.SetPositionAndRotation(past.shot.position, past.shot.rotation);
+                    Shoot(stage, "m4_shot_today");
+                    MuseumAtmosphere.Remember(1f, past.hearth ? past.hearth.position : past.transform.position);
+                    Shoot(stage, "m4_shot_1920");
+                    MuseumAtmosphere.Remember(0f, past.transform.position);
+                    past.Set(false);
+                }
             }
         }
 

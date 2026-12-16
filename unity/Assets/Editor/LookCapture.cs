@@ -15,8 +15,8 @@ namespace AntepMuseum.Editor
     /// Logs/look/&lt;tag&gt; so lighting, materials and the visitor can be compared
     /// before and after a change without opening the editor.
     ///
-    ///   Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.LookCapture.Run
-    ///         -lookTag after [-lookRooms 0,3,7] [-lookViews 4]
+    /// Unity -batchmode -quit -projectPath . -executeMethod AntepMuseum.Editor.LookCapture.Run
+    /// -lookTag after [-lookRooms 0,3,7] [-lookViews 4]
     ///
     /// Run without -nographics: the cameras need a graphics device.
     /// </summary>
