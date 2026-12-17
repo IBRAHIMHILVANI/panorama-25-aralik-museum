@@ -32,6 +32,7 @@ Material:
     - _Cull: 0
     - _Haze: 0.85
     - _Paving: 1
+    - _Smoothness: 0.18
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

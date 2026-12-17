@@ -37,10 +37,10 @@ Material:
     - _Cull: 0
     - _GlossVariation: 0.22
     - _MacroVariation: 0.14
-    - _Metallic: 0.25
-    - _NormalStrength: 0.19
+    - _Metallic: 0.28
+    - _NormalStrength: 0.16
     - _ObjectSpace: 0
-    - _Smoothness: 0.46
+    - _Smoothness: 0.62
     - _Tile: 0.78
     - _ToneVariation: 0.24
     - _UseAlbedo: 0

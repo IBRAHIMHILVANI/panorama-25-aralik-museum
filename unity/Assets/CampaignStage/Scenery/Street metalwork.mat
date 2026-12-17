@@ -43,6 +43,7 @@ Material:
     - _Tile: 0.6
     - _ToneVariation: 0.1
     - _UseAlbedo: 0
+    - _VertexTint: 0
     m_Colors:
     - _BaseColor: {r: 0.1, g: 0.11, b: 0.12, a: 1}
     - _FinishSource: {r: 0, g: 0, b: 0, a: 0}

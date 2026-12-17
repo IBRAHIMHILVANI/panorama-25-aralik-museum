@@ -35,14 +35,14 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cull: 0
-    - _GlossVariation: 0.2
+    - _GlossVariation: 0.22
     - _MacroVariation: 0.05
-    - _Metallic: 0.16
-    - _NormalStrength: 0.09
+    - _Metallic: 0.28
+    - _NormalStrength: 0.08
     - _ObjectSpace: 0
-    - _Smoothness: 0.4
+    - _Smoothness: 0.78
     - _Tile: 0.94
-    - _ToneVariation: 0.15
+    - _ToneVariation: 0.12
     - _UseAlbedo: 0
     - _VertexTint: 1
     m_Colors:
