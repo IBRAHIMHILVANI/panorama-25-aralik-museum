@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 
 namespace AntepMuseum.Editor
@@ -80,12 +81,23 @@ namespace AntepMuseum.Editor
                     var body=new ArrivalParts(host,host);
                     body.Car(Vector3.zero,Vector3.forward,colour,van,false);
                     var name="Architecture "+id;
-                    var mat=Finish(name,"steel",Color.white,.94f,.15f,.05f,.09f,.4f,.2f,.16f);
+                    var mat=Finish(name,"steel",Color.white,.94f,.12f,.05f,.08f,.78f,.22f,.28f);
                     mat.EnableKeyword("_VERTEX_TINT");
                     mat.SetFloat("_VertexTint",1);
                     mat.SetFloat("_Cull",0);
                     Piece(host,name,Store(body.enamel,name),mat,true,true);
                     var t=host.Find(name);
+                    if (body.carGlass.Triangles > 0)
+                    {
+                        var gmat=Asset<Material>("Architecture vehicle glass.mat",()=>new Material(Shader.Find("Universal Render Pipeline/Lit")));
+                        gmat.shader=Shader.Find("Universal Render Pipeline/Lit");
+                        gmat.SetColor("_BaseColor",C(0x162432));
+                        gmat.SetFloat("_Metallic",.22f);
+                        gmat.SetFloat("_Smoothness",.92f);
+                        gmat.SetFloat("_Cull",0f);
+                        EditorUtility.SetDirty(gmat);
+                        Piece(t,"Windows",Store(body.carGlass,name+" glass"),gmat,true,true);
+                    }
                     t.position=points[stop];
                     t.forward=points[stop+1]-points[stop];
                     return new Intersection.Approach {vehicle=t,points=points,cruise=velocity,stop=stop};

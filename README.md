@@ -3,7 +3,7 @@
 **Real-time 3D architectural reconstruction, interactive virtual museum tour (Mode A), and two-level historical story & puzzle game (Mode B: *Posta Halil'in Defteri*) for the Panorama 25 Aralık Museum in Gaziantep — built with Blender Python and Unity 6 (URP 17, 10 custom HLSL shaders, procedural DSP audio, Turkish voiceovers).**
 
 [![Unity](https://img.shields.io/badge/Unity-6000.3.28f1%20(URP%2017)-black?logo=unity)](unity/)
-[![Shaders](https://img.shields.io/badge/Custom%20Shaders-10%20HLSL%20URP-blue)](unity/Assets/Shaders/)
+[![Shaders](https://img.shields.io/badge/Custom%20Shaders-11%20HLSL%20URP-blue)](unity/Assets/Shaders/)
 [![Codebase](https://img.shields.io/badge/C%23%20Scripts-145%20(47.4k%20LOC)-indigo)](unity/Assets/Scripts/)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-brightgreen)](https://github.com/IBRAHIMHILVANI/panorama-25-aralik-museum/releases/tag/v1.0.0)
 
@@ -32,7 +32,7 @@ All nine sequential spaces — from the 15 Temmuz tram stop, İstasyon intersect
 | **3D Reconstruction & Urban Approach** | 9 modular Blender Python builders (`part00`–`part08`, **3,227 meshes** + **1,559 colliders**) from 319 field photos, plus OSM-grounded Gaziantep arrival district (459 building footprints, İstasyon intersection, Kale Surları citadel walls, Derekenarı stone road, museum perimeter). | [`scripts/build_part00.py`](scripts/build_part00.py)–[`build_part08.py`](scripts/build_part08.py), [`arrival_district.py`](scripts/arrival_district.py), [`museum_perimeter.py`](scripts/museum_perimeter.py) |
 | **Additive 9-Hall Scene Streaming** | Persistent host scene (`Memory.unity`) streams `Museum00`–`Museum08` additively using an O(1) spatial hash grid (`6m` buckets), 3-scan doorway hysteresis, speed-scaled look-ahead preloading, and a 4-hall active RAM cap — with **zero runtime LINQ**. | [`MuseumGame.cs`](unity/Assets/Scripts/Gameplay/MuseumGame.cs), [`MuseumGame.Exterior.cs`](unity/Assets/Scripts/Gameplay/MuseumGame.Exterior.cs) |
 | **Mode B: Story, 6 Puzzles & Finale** | Complete two-level narrative (*Posta Halil'in Defteri*): quest state machine (`Quest.cs`), 13 voiced historical characters with lip-sync portrait frames, 6 interactive historical puzzle boards (`CityBoard`, `MapBoard`, `SealBoard`, `SupplyBoard`, `TelegramBoard`, `WaterBoard`), 7 Sinevizyon cinema clips, kandil life/star system, interactive notebook, and 360° panorama finale. | [`Gameplay/Quest/`](unity/Assets/Scripts/Gameplay/Quest/), [`Gameplay/Puzzles/`](unity/Assets/Scripts/Gameplay/Puzzles/), [`Gameplay/Story/`](unity/Assets/Scripts/Gameplay/Story/) |
-| **10 Custom URP 17 HLSL Shaders** | **1,209 lines** of SRP-Batcher-safe HLSL (`CBUFFER_START(UnityPerMaterial)`, GPU instancing, `ShadowCaster`/`DepthOnly`): triplanar PBR (`Surface`), analytical wind cloth (`FlagCloth`), urban district blocks (`District`), traffic signals (`Signal`), foliage, SDF contact shadows, volumetric light shafts, SDF dust motes, skyline haze, and vitrine glass. | [`unity/Assets/Shaders/`](unity/Assets/Shaders/) |
+| **11 Custom URP 17 HLSL Shaders** | **1,581 lines** of SRP-Batcher-safe HLSL (`CBUFFER_START(UnityPerMaterial)`, GPU instancing, `ShadowCaster`/`DepthOnly`/`DepthNormals`): triplanar PBR (`Surface`), procedural cloudy sky dome (`GaziantepSky`), analytical wind cloth (`FlagCloth`), SSAO-enabled urban district blocks (`District`), traffic signals (`Signal`), foliage, SDF contact shadows, volumetric light shafts, SDF dust motes, skyline haze, and vitrine glass. | [`unity/Assets/Shaders/`](unity/Assets/Shaders/) |
 | **Procedural DSP Audio & Turkish Voice** | Worker-thread audio synthesis (`44.1 kHz`, RBJ Cookbook biquads) for surface-aware footsteps (stone, carpet, tram, pavement), wind gusts, and ambience, paired with manifest-driven Turkish voice playback (`MuseumVoice.cs`, `VoicePlayer.cs`). | [`unity/Assets/Scripts/Audio/`](unity/Assets/Scripts/Audio/) |
 | **Stride Grounding, Camera & HUD** | Dual 1st/3rd-person spring-arm camera (`VisitorCamera`), staircase & curb grounding (`VisitorStride`, `VisitorGrounding`, `EntranceStairs`, `VisitorMotor`), fixed virtual joystick with auto-sprint latch (`ArchiveTouch`), and procedural uGUI + SDF-rasterized icons (`MuseumIcons`). | [`unity/Assets/Scripts/Core/`](unity/Assets/Scripts/Core/), [`unity/Assets/Scripts/UI/`](unity/Assets/Scripts/UI/) |
 | **Adaptive Mobile Quality & QA Probes** | Hardware auto-tiering (`MuseumQuality`), zero-allocation 5 Hz lamp/shadow sorting (`MuseumLighting`), and 15+ headless batchmode QA probes (`RouteProbe`, `MoveProbe`, `HallLightProbe`, `TourProbe.*`, `QuestChecks`, `FaceProbe`, `GazeProbe`, `SealProbe`). | [`unity/Assets/Editor/`](unity/Assets/Editor/) |
@@ -71,12 +71,13 @@ flowchart LR
 
 ## Custom URP 17 Shaders (`unity/Assets/Shaders/`)
 
-All 10 shaders are SRP-Batcher compatible and written in HLSL for Unity 6 URP (`17.3.0`):
+All 11 shaders are SRP-Batcher compatible and written in HLSL for Unity 6 URP (`17.3.0`):
 
 | Shader | File | Technique |
 | :--- | :--- | :--- |
 | **`Antep Museum/Surface`** | [`Environment/Surface.shader`](unity/Assets/Shaders/Environment/Surface.shader) | World/object triplanar PBR from packed RG-normal / B-tone / A-gloss textures + yaw-rotated sRGB albedo; shares one sampler slot for GLES/Vulkan efficiency. |
-| **`Antep Museum/Scenery/District`** | [`Scenery/District.shader`](unity/Assets/Shaders/Scenery/District.shader) | Exterior urban streetscape & surrounding Gaziantep building facades with triplanar masonry/window projection and horizon distance blending. |
+| **`Antep Museum/Exterior/Gaziantep Sky`** | [`Exterior/GaziantepSky.shader`](unity/Assets/Shaders/Exterior/GaziantepSky.shader) | Procedural Rayleigh/Mie sky dome with sun halo and multi-octave animated cumulus/cirrus clouds. |
+| **`Antep Museum/Scenery/District`** | [`Scenery/District.shader`](unity/Assets/Shaders/Scenery/District.shader) | Exterior urban streetscape & paving with full `DepthOnly`/`DepthNormals` passes for URP SSAO, micro-grain masonry shading, and horizon haze. |
 | **`Antep Museum/Scenery/Signal`** | [`Scenery/Signal.shader`](unity/Assets/Shaders/Scenery/Signal.shader) | Emissive pedestrian and vehicular traffic signal lens shader driven dynamically by `Intersection.cs`. |
 | **`Antep Museum/Flag Cloth`** | [`Exterior/FlagCloth.shader`](unity/Assets/Shaders/Exterior/FlagCloth.shader) | Vertex-animated courtyard flags synced with global `_AntepBreeze` uniforms; recomputes lit cloth normals analytically from partial derivatives. |
 | **`Antep Museum/Courtyard Leaves`** | [`Exterior/CourtyardLeaves.shader`](unity/Assets/Shaders/Exterior/CourtyardLeaves.shader) | Alpha-cutout foliage swaying with the shared courtyard gust model, including `DepthOnly` and `ShadowCaster` passes. |
@@ -153,7 +154,7 @@ See [`unity/README.md`](unity/README.md) for controls, build commands, headless 
 │   │   │   ├── Scenery/            # Gallery air, cinema screen, film reel, ambient strollers
 │   │   │   ├── Gameplay/           # MuseumGame streaming, Mode B Story, Quest/, Puzzles/, Notebook
 │   │   │   └── UI/                 # Procedural uGUI kit, SDF icon rasterizer, story/quest/photo HUD
-│   │   ├── Shaders/                # 10 custom URP 17 HLSL shaders (1,209 LOC)
+│   │   ├── Shaders/                # 11 custom URP 17 HLSL shaders (1,581 LOC)
 │   │   ├── Editor/                 # 45 Editor scripts (20,054 LOC): builders, LookRig, QA probes
 │   │   ├── Scenes/                 # Persistent Memory.unity + additive Museum00..Museum08.unity
 │   │   └── CampaignStage/          # Materials, reflection probes, story props, exterior materials

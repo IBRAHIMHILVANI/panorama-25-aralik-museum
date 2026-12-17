@@ -96,6 +96,9 @@ namespace AntepMuseum.Editor
             Photo("rear",new Vector3(-15,.09f,-85),new Vector3(6,.52f,-62),57);
             Photo("bank",new Vector3(11,.06f,26),new Vector3(-1,.17f,23),55);
             Photo("arcade",new Vector3(-50,.11f,4),new Vector3(-40,1,-22),59);
+            Photo("court_entry_right",new Vector3(0f,1.65f,-10.6f),new Vector3(-12f,1.8f,-10.6f),64);
+            Photo("court_corner_right",new Vector3(-1.5f,1.65f,-14.5f),new Vector3(-12.5f,2.0f,-10.0f),64);
+            Photo("court_entry_left",new Vector3(0f,1.65f,-10.6f),new Vector3(8f,1.8f,-12.5f),64);
             Object.DestroyImmediate(cam.gameObject);
         }
     }

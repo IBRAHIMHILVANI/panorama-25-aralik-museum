@@ -46,7 +46,7 @@ namespace AntepMuseum.Editor
         {
             private readonly Transform host;
             private readonly Renderer[] source;
-            private readonly Shape enamel = new(), timber = new(), paving = new(), planting = new(), bark = new();
+            private readonly Shape enamel = new(), carGlass = new(), timber = new(), paving = new(), planting = new(), bark = new();
             private readonly Random rng = new(2512);
             private static readonly Vector3 U = Vector3.up;
             private static Color C(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -73,12 +73,24 @@ namespace AntepMuseum.Editor
                     mat.SetFloat("_Cull",0);
                     Piece(host,id,Store(shape,id),mat,true,true);
                 }
-                Mesh(enamel,"frames","steel",.78f,.19f,.46f,.25f);
+                Mesh(enamel,"frames","steel",.78f,.16f,.62f,.28f);
+                if (carGlass.Triangles > 0)
+                {
+                    string gid = $"Arrival {room} car glass";
+                    var gmat = Asset<Material>(gid + ".mat", () => new Material(Shader.Find("Universal Render Pipeline/Lit")));
+                    gmat.shader = Shader.Find("Universal Render Pipeline/Lit");
+                    gmat.SetColor("_BaseColor", C(0x162432));
+                    gmat.SetFloat("_Metallic", 0.22f);
+                    gmat.SetFloat("_Smoothness", 0.92f);
+                    gmat.SetFloat("_Cull", 0f);
+                    EditorUtility.SetDirty(gmat);
+                    Piece(host, gid, Store(carGlass, gid), gmat, true, true);
+                }
                 Mesh(timber,"seats","bench-slats-weathered",.65f,.53f,.29f,0);
                 Mesh(paving,"stone","paver",1.5f,.5f,.21f,0);
                 Mesh(planting,"planting","grass",.35f,.73f,.13f,0);
                 Mesh(bark,"bark","bark",.62f,.61f,.18f,0);
-                Debug.Log($"Arrival {room}: {enamel.Triangles+timber.Triangles+paving.Triangles+planting.Triangles+bark.Triangles} triangles");
+                Debug.Log($"Arrival {room}: {enamel.Triangles+carGlass.Triangles+timber.Triangles+paving.Triangles+planting.Triangles+bark.Triangles} triangles");
             }
 
             private Renderer Part(string id) => source.First(r => r.name == id);
@@ -337,12 +349,44 @@ namespace AntepMuseum.Editor
                 Foliage(evergreen,"Cypress","plane-canopy",0x567569);
             }
 
+            // Multi-petal low-poly flower tuft nestled inside a dark leafy collar (replaces stark inverted cones).
+            private void Bloom(Vector3 basePt, Color petal)
+            {
+                Color leaf = Tint(0x3a5426);
+                float h = R(.07f, .14f);
+                float r = R(.045f, .072f);
+                Vector3 top = basePt + U * h;
+                // Low crossed leaf collar at the base.
+                for (int b = 0; b < 2; b++)
+                {
+                    float ang = R(0, 180) + b * 90f;
+                    Vector3 d = Quaternion.Euler(0, ang, 0) * Vector3.right;
+                    Vector3 s = Vector3.Cross(U, d);
+                    Patch(planting, basePt - d * (r * 1.15f) + U * .018f, basePt + d * (r * 1.15f) + U * .018f,
+                        basePt + d * (r * .55f) + s * (r * .55f) + U * (h * .65f),
+                        basePt - d * (r * .55f) + s * (r * .55f) + U * (h * .65f), leaf);
+                }
+                // Three cupped crossed petal florets forming a soft organic blossom head.
+                for (int p = 0; p < 3; p++)
+                {
+                    float ang = p * 60f + R(-15f, 15f);
+                    Vector3 d = Quaternion.Euler(0, ang, 0) * Vector3.right;
+                    Vector3 s = Vector3.Cross(U, d);
+                    Color shade = petal * R(.86f, 1.06f);
+                    Patch(planting,
+                        top - d * (r * .85f) - U * (r * .35f),
+                        top + d * (r * .85f) - U * (r * .35f),
+                        top + d * (r * .62f) + s * (r * .25f) + U * (r * .52f),
+                        top - d * (r * .62f) + s * (r * .25f) + U * (r * .52f), shade);
+                }
+            }
+
             private void Bed(Vector3 foot, Vector3 x, float width,float depth,bool flowers)
             {
                 var z=Vector3.Cross(x,U);
                 Slab(paving,foot+.10f*U,x,width,.25f,depth,Tint(0xb5a585));
                 Slab(paving,foot+.24f*U,x,width+.044f,.07f,depth+.044f,Tint(0xe0cfac));
-                Slab(planting,foot+.285f*U,x,width-.14f,.024f,depth-.14f,Tint(0x596e31));
+                Slab(planting,foot+.285f*U,x,width-.14f,.024f,depth-.14f,Tint(0x4b602a));
                 Solid(foot+.144f*U,x,new Vector3(width,.30f,depth),"Planting curb");
                 int count=Mathf.CeilToInt(width/.36f);
                 for(int j=0;j<count;j++)
@@ -353,9 +397,9 @@ namespace AntepMuseum.Editor
                     if(!flowers)continue;
                     for(int k=0;k<5;k++)
                     {
-                        var point=q+z*(depth*R(.19f,.35f)*(k%2==0?-1:1))+x*R(-.16f,.16f);
-                        var petal=Tint(k%4==0?0xbc3246:0xfbbc27);
-                        planting.Frustum(point,.023f,.025f,.077f,R(.105f,.183f),5,petal,false,true);
+                        var point=q+z*(depth*R(.18f,.34f)*(k%2==0?-1:1))+x*R(-.16f,.16f);
+                        var petal=Tint(k%3==0?0xa62a3a:k%3==1?0xe09b24:0xefc448);
+                        Bloom(point, petal);
                     }
                 }
             }
@@ -428,7 +472,7 @@ namespace AntepMuseum.Editor
                         var q=Vector3.Lerp(Vector3.Lerp(a,b,(k+.5f)/steps),c,.115f)+U*.27f;
                         Cluster(q,.77f,R(.31f,.54f),2);
                         for(int g=-1;g<2;g++)
-                            planting.Frustum(q+v.normalized*(g*.103f),.042f,.06f,.092f,R(.13f,.25f),5,Tint(j==0?0xf4bf32:0xc84138),false,true);
+                            Bloom(q+v.normalized*(g*.103f), Tint(j==0?0xe5a82c:0xb23638));
                     }
                 }
                 for(int j=-1;j<=1;j++)
@@ -721,12 +765,11 @@ namespace AntepMuseum.Editor
                 var x=Vector3.Cross(U,z);
                 Color paint=Tint(colour),rubber=Tint(0x1c2329), glass=Tint(0x344454);
                 Vector3 P(float w,float y,float f)=>at+x*w+U*y+z*f;
-                // Four contour rings, with a distinct windscreen, shoulders and
-                // rounded nose. Daylight on the upper body and dark sill below.
-                float[] widths={.79f,.89f,.865f,.82f,.701f,.674f};
-                float[] heights={.195f,.44f,.71f,.853f,van?1.67f:1.32f,van?1.735f:1.38f};
-                float[] rear={-1.94f,-2.12f,-2.10f,-2.02f,van?-1.94f:-1.53f,van?-1.86f:-1.40f};
-                float[] nose={1.98f,2.13f,2.064f,1.31f,.59f,.51f};
+                // Contoured body rings with sleeker windscreen rake and tapered cabin shoulders.
+                float[] widths={.79f,.89f,.865f,.81f,.665f,.625f};
+                float[] heights={.195f,.44f,.72f,.865f,van?1.64f:1.30f,van?1.72f:1.37f};
+                float[] rear={-1.94f,-2.12f,-2.10f,-1.96f,van?-1.84f:-1.38f,van?-1.74f:-1.26f};
+                float[] nose={1.98f,2.13f,2.05f,1.22f,.42f,.32f};
                 Vector3 Corner(int ring,int k)
                 {
                     float w=widths[ring],a=rear[ring],b=nose[ring],h=heights[ring];
@@ -738,8 +781,13 @@ namespace AntepMuseum.Editor
                 {
                     for(int j=0;j<5;j++)
                     {
-                        var c=j==3 ? glass : j==0 ? paint*.5f : paint;
-                        Patch(enamel,Corner(j,k),Corner(j+1,k),Corner(j+1,k+1),Corner(j,k+1),c);
+                        if (j == 3)
+                            Patch(carGlass,Corner(j,k),Corner(j+1,k),Corner(j+1,k+1),Corner(j,k+1),Color.white);
+                        else
+                        {
+                            var c=j==0 ? paint*.45f : paint;
+                            Patch(enamel,Corner(j,k),Corner(j+1,k),Corner(j+1,k+1),Corner(j,k+1),c);
+                        }
                     }
                     Patch(enamel,Corner(5,k),Corner(5,k+1),P(0,heights[5]+.032f,-.4f),P(0,heights[5]+.032f,-.4f),paint);
                 }
@@ -759,8 +807,10 @@ namespace AntepMuseum.Editor
                             Patch(enamel,radial(k,.189f)+edge,radial(k+1,.189f)+edge,c+edge,c+edge,k%2==0?silver:charcoal);
                         }
                     }
+                    float[] zBot = { -1.78f, -.32f, .96f };
+                    float[] zTop = { van ? -1.68f : -1.24f, -.32f, .24f };
                     for(int k=0;k<3;k++)
-                        Rod(enamel,P(.829f*side,.84f,k*1.25f-1.63f),P(.71f*side,heights[4],k*.87f-1.39f),.039f,.038f,ink);
+                        Rod(enamel,P(.795f*side,.865f,zBot[k]),P(.655f*side,heights[4],zTop[k]),.030f,.028f,ink);
                     Slab(enamel,P(.939f*side,.938f,.811f),x,.234f,.107f,.167f,paint);
                     Slab(enamel,P(.543f*side,.547f,2.124f),x,.353f,.126f,.061f,white);
                     Slab(enamel,P(.6f*side,.659f,-2.11f),x,.28f,.145f,.063f,Tint(0xab2425));
