@@ -938,10 +938,16 @@ namespace AntepMuseum.Editor
             RenderSettings.sun = sun;
             string skyPath = Generated + "/GaziantepSky.mat";
             var sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+            var skyShader = Shader.Find("Antep Museum/Exterior/Gaziantep Sky") ?? Shader.Find("Skybox/Procedural");
             if (!sky)
             {
-                sky = new Material(Shader.Find("Skybox/Procedural"));
+                sky = new Material(skyShader);
                 AssetDatabase.CreateAsset(sky, skyPath);
+            }
+            else if (skyShader && sky.shader != skyShader)
+            {
+                sky.shader = skyShader;
+                EditorUtility.SetDirty(sky);
             }
             RenderSettings.skybox = sky;
             var owner = new GameObject("Museum visitor", typeof(CharacterController), typeof(MuseumGame));

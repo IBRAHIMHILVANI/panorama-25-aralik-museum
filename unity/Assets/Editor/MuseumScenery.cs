@@ -677,10 +677,15 @@ namespace AntepMuseum.Editor
                 Vector3 across = Vector3.Cross(Vector3.up, axis);
                 for (int side = -1; side <= 1; side += 2)
                 {
+                    // Place the left (+X, side==-1 since across=Cross(up,-Z)=-X -> -1*across=+X) lantern
+                    // clear of the PANORAMA 25 ARALIK facade signage while framing the entrance symmetrically.
+                    float[] asides = side < 0
+                        ? new[] { 8.3f, 8.6f, 7.9f, 8.8f }
+                        : new[] { 5.8f, 6.2f, 5.5f, 6.6f };
                     bool placed = false;
                     foreach (float forward in new[] { 2.4f, 3f, 1.8f, 1.2f })
                     {
-                        foreach (float aside in new[] { 6.2f, 6.8f, 5.6f, 7.4f })
+                        foreach (float aside in asides)
                         {
                             Vector3 probe = eye + axis * forward + across * (side * aside);
                             if (!Physics.Raycast(new Vector3(probe.x, b.max.y + 2f, probe.z), Vector3.down, out var ground, b.size.y + 6f, Blocking, NoTriggers)) continue;
