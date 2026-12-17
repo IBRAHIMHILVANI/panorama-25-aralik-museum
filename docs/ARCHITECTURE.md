@@ -1,20 +1,21 @@
 # Technical Architecture — Modeling & Unity 6 URP Implementation
 
-This document details **how the Panorama 25 Aralık Museum application was modeled in 3D and engineered in Unity 6 (URP 17)**.
+This document details **how the Panorama 25 Aralık Museum application (`v1.0.0`) was modeled in 3D and engineered in Unity 6 (URP 17)**, covering both the virtual museum tour (Mode A), the two-level historical story and puzzle game (Mode B), and the reconstructed Gaziantep urban approach.
 
 ---
 
-## 1. Procedural 3D Modeling Pipeline (Blender Python)
+## 1. Procedural 3D Modeling & Urban District Pipeline (Python / Blender)
 
-Rather than authoring a monolithic, unmaintainable mesh by hand, the entire museum and its exterior urban approach were reconstructed through a **modular, script-driven Blender Python (`bpy`) pipeline** grounded in **319 on-site reference photographs**.
+Rather than authoring a monolithic mesh by hand, the entire museum and its exterior urban approach were reconstructed through a **modular, script-driven Python pipeline** grounded in **319 on-site reference photographs** and **OpenStreetMap urban footprint geometry**.
 
 ![Blender Modular Construction](figures/blender.jpg)
 
-### 1.1 Architectural Decomposition (9 Sequential Modules)
+### 1.1 Architectural Decomposition (9 Sequential Modules + Urban Approach)
 
 | Module | Scene ID | Spatial Scope | Builder Script |
 | :--- | :--- | :--- | :--- |
-| **Part 00** | `Museum00` | 15 Temmuz Tram Station, PT8 tram car, streets & surrounding city blocks | [`scripts/build_part00.py`](../scripts/build_part00.py), [`tram_interior.py`](../scripts/tram_interior.py) |
+| **District & Perimeter** | `Museum00`–`01` | 459 OSM urban building footprints, İstasyon intersection, Kale Surları citadel walls, Derekenarı stone road & perimeter hardscape | [`scripts/arrival_district.py`](../scripts/arrival_district.py), [`scripts/museum_perimeter.py`](../scripts/museum_perimeter.py) |
+| **Part 00** | `Museum00` | 15 Temmuz Tram Station, PT8 tram car, card-reader gates & approach streets | [`scripts/build_part00.py`](../scripts/build_part00.py), [`tram_interior.py`](../scripts/tram_interior.py) |
 | **Part 01** | `Museum01` | Entrance stairs, flag-lined portal canopy, courtyard plaza & foliage | [`scripts/build_part01.py`](../scripts/build_part01.py), [`museum_landscape.py`](../scripts/museum_landscape.py) |
 | **Part 02** | `Museum02` | Circular Atrium upper balcony, timeline wall & Gaziantep floor map | [`scripts/build_part02.py`](../scripts/build_part02.py) |
 | **Part 03** | `Museum03` | Historical Archive hall, relief map, document vitrines & period attire | [`scripts/build_part03.py`](../scripts/build_part03.py), [`part03_figure_sources.py`](../scripts/part03_figure_sources.py) |
@@ -25,85 +26,86 @@ Rather than authoring a monolithic, unmaintainable mesh by hand, the entire muse
 | **Part 08** | `Museum08` | Sinevizyon cinema hall, tiered seating & projection screen | [`scripts/build_part08.py`](../scripts/build_part08.py) |
 
 ### 1.2 Shared Parametric Libraries & Geometry Validation
-- **Shared Geometry & Material Modules**: [`museum_architecture.py`](../scripts/museum_architecture.py), [`museum_geometry.py`](../scripts/museum_geometry.py), [`museum_exhibits.py`](../scripts/museum_exhibits.py), and [`museum_identity.py`](../scripts/museum_identity.py) guarantee exact doorway alignment, shared floor datums, consistent metric proportions, and standardized naming conventions (`Colliders`, exhibit planes, light fixtures) across all 9 parts.
-- **Unified Assembly & Collision Layer**: [`combine_blender_parts.py`](../scripts/combine_blender_parts.py) and [`export_blender_parts.py`](../scripts/export_blender_parts.py) assemble all 9 modules into `Gaziantep_Museum_Combined.blend` (**3,227 meshes**) and export an explicit simplified physics layer (**1,559 collider surfaces**) alongside per-hall glTF/FBX modules for Unity.
-- **Automated Spatial Verification**: Before importing into Unity, per-hall Node.js and Python verifiers (`verify_part00_navigation.mjs`–`verify_part08_navigation.mjs`, `verify_combined_colliders.py`, `verify_panorama_enclosure_rays.mjs`) raycast every corridor, doorway, and stair flight to ensure continuous walkability and zero light leaks in the Panorama Dome.
-- **Coordinate Conversion**: Right-handed Blender world coordinates $(x, y, z)$ map deterministically into Unity left-handed coordinates via `MuseumRoute.Convert(p) => new Vector3(-p[0], p[2], -p[1])`.
+- **Shared Geometry & Material Modules**: [`museum_architecture.py`](../scripts/museum_architecture.py), [`museum_geometry.py`](../scripts/museum_geometry.py), [`museum_exhibits.py`](../scripts/museum_exhibits.py), and [`museum_identity.py`](../scripts/museum_identity.py) guarantee exact doorway alignment, shared floor datums, consistent metric proportions, and standardized naming conventions across all 9 parts.
+- **Unified Assembly & Collision Layer**: [`combine_blender_parts.py`](../scripts/combine_blender_parts.py) and [`export_blender_parts.py`](../scripts/export_blender_parts.py) assemble all 9 modules (**3,227 visible meshes**) and export an explicit simplified physics layer (**1,559 collider surfaces**) alongside per-hall glTF/FBX modules.
+- **OSM Urban Geometry & Perimeter Generation**: [`arrival_district.py`](../scripts/arrival_district.py) and [`museum_perimeter.py`](../scripts/museum_perimeter.py) use Shapely/NumPy to export verified JSON footprint and hardscape geometry (`ArrivalDistrict.json`, `ArrivalLetters.json`, `MuseumPerimeter.json`) consumed directly by `MuseumScenery.Arrival/District/Frontage/Perimeter.cs`.
+- **Coordinate Conversion**: Right-handed Blender world coordinates $(x, y, z)$ map deterministically into Unity left-handed space via `(-x, z, -y)` across all meshes, cameras, and 9,415 route samples.
 
 ---
 
 ## 2. Unity 6 (URP 17) Software Architecture
 
-The runtime is structured under a single clean namespace (`AntepMuseum`, with editor automation isolated in `AntepMuseum.Editor`), targeting **Unity 6000.3.28f1** and **URP 17.3.0** with **zero runtime LINQ** and **zero per-frame heap allocations** in hot update loops.
+The runtime comprises **100 C# scripts (`27,351` LOC)** under namespace `AntepMuseum` (plus **45 Editor scripts, `20,054` LOC**, in `AntepMuseum.Editor`), targeting **Unity 6000.3.28f1** and **URP 17.3.0** with **zero runtime LINQ** and **zero per-frame heap allocations** in hot update loops.
 
 ```mermaid
 flowchart TB
-    subgraph Persistent["Memory.unity (Persistent Core Scene)"]
-        MG["MuseumGame\nSession · Streaming · Tour Dolly"]
-        VM["VisitorMotor\nCharacterController · Slope/Jump"]
+    subgraph Persistent["Memory.unity (Persistent Host Scene)"]
+        MG["MuseumGame + MuseumStory\nStreaming · Tour Dolly · Mode B Controller"]
+        QP["Quest & Puzzles Layer\nQuest.Rules · 6 Puzzle Boards · Notebook"]
+        VM["VisitorMotor · VisitorStride · Grounding\nCharacterController · Curb & Stair Physics"]
         VC["VisitorCamera\n1st/3rd Spring-Arm Occlusion"]
-        VW["VisitorWalk & Grounding\nGait Blend · Footfall Events"]
-        UI["MuseumUI + MuseumKit\nProcedural uGUI · SDF Icons"]
-        AUD["SoundForge / SoundRig / MuseumSound\nWorker-Thread DSP · RBJ Biquads"]
+        UI["MuseumUI + MuseumKit\nProcedural uGUI · SDF Icons · Lip-Sync HUD"]
+        AUD["SoundForge (DSP) + MuseumVoice\nWorker-Thread RBJ Biquads · Turkish Voice"]
         MQ["MuseumQuality\nMetal/Vulkan Auto-Tiering"]
     end
 
     subgraph Additive["Additive Hall Scenes (max 4 resident in RAM)"]
-        H0["Museum00..01 (Exterior)\nTramArrival · CourtyardBreeze"]
-        H2["Museum02..08 (Interior Halls)\nMuseumLighting · GalleryAir · MuseumStroller · MuseumSite"]
+        H0["Museum00..01 (Exterior District)\nTramArrival · Intersection · EntranceStairs · Breeze"]
+        H2["Museum02..08 (Interior Halls)\nMuseumLighting · GalleryAir · Keepers · Gates · FilmReel"]
     end
 
+    MG --> QP
     MG --> VM
     MG --> VC
     MG --> UI
-    VM --> VW
-    VW -->|Footfall Event| AUD
+    VM -->|Footfall Event| AUD
+    QP -->|Dialogue / Lip-Sync| AUD
     MG -->|LoadSceneAsync / UnloadSceneAsync| H0
     MG -->|LoadSceneAsync / UnloadSceneAsync| H2
     MQ -->|LampBudget · ShadowBudget · LOD · SSAO| H2
 ```
 
 ### 2.1 Additive Multi-Scene Streaming & Mobile Memory Budget
-Mobile devices cannot comfortably keep all nine architectural halls and their high-resolution exhibit textures resident simultaneously.
-- **Persistent Host (`Memory.unity`)**: Holds the player rig, camera, UI canvas, route spline (`Route.json`, **9,415 samples**), and audio controller.
+- **Persistent Host (`Memory.unity`)**: Holds the player rig, camera, UI canvas, route spline (`Route.json`, **9,415 samples**), story state, and audio/voice controllers.
 - **O(1) Spatial Route Lookup**: On startup, route samples are indexed into a uniform `6 m × 6 m` spatial hash grid (`routeGrid`), allowing instant nearest-sample and room queries without scanning all 9,415 samples.
-- **Doorway Hysteresis**: Crossing between rooms requires `RoomScans = 3` consecutive scans in the target hall (`votedRoom` / `roomVotes`) so standing on a threshold never flickers atmosphere, reflection probes, or room acoustics.
-- **Sliding-Window Streaming**: `MuseumGame.SetRoom()` preloads immediate neighbors along the `Course` topology (`{0, 1, 2, 8, 2, 3, 4, 5, 6, 7}`) and unloads the farthest inactive halls whenever `rooms.Count > 4`. During guided tour playback at `2×` or `3×` speed, look-ahead preloading scales proportionally (`GuideLookAhead * pace / GuidePace`) so halls finish loading before arrival.
+- **Doorway Hysteresis**: Crossing between rooms requires `RoomScans = 3` consecutive scans in the target hall (`votedRoom` / `roomVotes`) so standing on a threshold never flickers atmosphere, reflection probes, or acoustics.
+- **Sliding-Window Streaming**: `MuseumGame.SetRoom()` preloads immediate neighbors along the `Course` topology (`{0, 1, 2, 8, 2, 3, 4, 5, 6, 7}`) and unloads the farthest inactive halls whenever `rooms.Count > 4`. During guided tour playback at `2×` or `3×` speed, look-ahead preloading scales proportionally (`GuideLookAhead * pace / GuidePace`).
 
-### 2.2 Custom URP 17 HLSL Shader Suite (`1,084` LOC)
-Every shader in [`unity/Assets/Shaders/`](../unity/Assets/Shaders/) declares a strict `CBUFFER_START(UnityPerMaterial)` block for **SRP Batcher** compatibility, supports GPU instancing (`#pragma multi_compile_instancing`), and implements proper `ShadowCaster` and `DepthOnly` passes where required:
+### 2.2 Mode B Narrative, Six Puzzles & Interactive Finale
+- **Pure State & Rule Layer (`Quest/`)**: `Quest.cs`, `Quest.Rules.cs`, `Quest.Gates.cs`, `Quest.Lives.cs`, and `Quest.Quiz.cs` keep game progression rules pure and unit-testable outside Unity scenes (verified headlessly by `QuestChecks.cs`).
+- **World Bindings**: When any additive hall reloads, `MuseumGame` re-applies live quest state onto serialized `MuseumGate`, `MuseumKeeper`, `MuseumBox`, `MuseumPast`, and `MuseumSubject` components (`ApplyGates()`, `AnnounceHall()`).
+- **Six Procedural Puzzle Boards (`Puzzles/`)**: `CityBoard`, `MapBoard`, `SealBoard`, `SupplyBoard`, `TelegramBoard`, and `WaterBoard` share procedural rendering primitives (`BoardArt`, `BoardGlyphs`, `BoardMotion`).
+- **Cinema & Panorama Finale**: `FilmReel.cs` plays 7 synchronized historical video clips in the Sinevizyon hall (`Museum08`), while `MuseumFinale.cs` and `MuseumGaze.cs` orchestrate the culminating 360° Panorama Dome observation sequence (`Museum07`).
+- **Edition Switching (`MuseumEdition.cs`)**: The same codebase compiles cleanly into either the full game or a standalone Tour-only build (`-define:ANTEP_TOUR` or `-antep-tour`).
 
-1. **World/Object Triplanar PBR ([`Surface.shader`](../unity/Assets/Shaders/Environment/Surface.shader))**: Architectural reconstruction meshes carry non-uniform or untextured UVs. `Surface.shader` projects stone, plaster, timber, and metal cleanly in world meters (or object space via `_PROJECTION_OBJECT` for moving geometry) from a single packed texture (`RG = tangent normal XY`, `B = tone variation`, `A = gloss variation`). When `_SURFACE_ALBEDO` is enabled, an optional sRGB albedo map shares `sampler_SurfacePack` — saving a dedicated texture sampler slot on mobile GLES/Vulkan hardware — and rotates through a per-hall yaw frame (`_ProjectionFrame`) so masonry courses align with diagonal walls.
-2. **Analytical Wind Cloth ([`FlagCloth.shader`](../unity/Assets/Shaders/Exterior/FlagCloth.shader))**: Courtyard flags sway and ripple in the vertex shader driven by global uniforms (`_AntepBreeze`, `_AntepBreezeTime`) published by `CourtyardBreeze.cs`. Rather than distorting stale static normals, the vertex shader evaluates partial derivatives of the ripple and pendulum displacement (`slopeAcross`, `slopeDown`) to analytically recompute world-space normals for crisp dynamic sunlight shading.
-3. **Analytical SDF Contact Shadows ([`ContactShade.shader`](../unity/Assets/Shaders/Scenery/ContactShade.shader))**: Renders soft grounded occlusion beneath museum display cases and benches using a single floor quad encoding object footprint extents and corner radius in `UV0`–`UV2`, blended multiplicatively onto the framebuffer with zero shadow-map cost.
-4. **Volumetric Atmosphere ([`LightShaft.shader`](../unity/Assets/Shaders/Scenery/LightShaft.shader), [`DustMote.shader`](../unity/Assets/Shaders/Scenery/DustMote.shader))**: Gallery spotlight cones attenuate along axis UV, view-normal Fresnel silhouette, scene depth intersection (`_SoftDepth`), and camera proximity (`_NearFade`). Floating dust motes compute analytical soft discs directly from quad UVs with no particle texture fetches.
-5. **Single-Draw-Call Horizon ([`Skyline.shader`](../unity/Assets/Shaders/Scenery/Skyline.shader))**: Renders the distant Gaziantep city ring and citadel mound in one draw call, clamping vertices inside the camera far plane along their true sight lines while applying true-distance altitude haze.
+### 2.3 Custom URP 17 HLSL Shader Suite (`10` Shaders, `1,209` LOC)
+Every shader in [`unity/Assets/Shaders/`](../unity/Assets/Shaders/) declares a strict `CBUFFER_START(UnityPerMaterial)` block for **SRP Batcher** compatibility, supports GPU instancing (`#pragma multi_compile_instancing`), and implements `ShadowCaster` and `DepthOnly` passes where required:
 
-### 2.3 Dynamic Lighting Budget & Hardware Auto-Tiering
-- **`MuseumQuality.cs`**: At startup, inspects `SystemInfo.graphicsDeviceType` (Metal/Vulkan) and `SystemInfo.systemMemorySize` to assign `Low`, `Medium`, or `High` tiers, configuring `renderScale` (`0.72` / `0.85` / `1.0`), MSAA (`1×` / `2×` / `4×`), shadow distance (`28 m` / `42 m` / `70 m`), cascades (`1` / `2` / `3`), Unity 6 `SkinnedMeshRenderer.meshLodSelectionBias`, SSAO renderer feature state, and active lamp/shadow budgets.
-- **`MuseumLighting.cs`**: Evaluates lamp proximity at `5 Hz` using pre-allocated `distance[]` and `order[]` arrays (zero GC allocations). The closest `ShadowBudget` lamps (1–4 depending on tier) cast real-time shadows while remaining lights within `LampBudget` smoothly fade in/out by squared distance.
+1. **World/Object Triplanar PBR ([`Surface.shader`](../unity/Assets/Shaders/Environment/Surface.shader))**: Projects stone, plaster, timber, and metal in world meters (or object space via `_PROJECTION_OBJECT`) from packed RG-normal / B-tone / A-gloss maps, sharing `sampler_SurfacePack` with optional sRGB albedo to conserve mobile sampler slots.
+2. **Urban Streetscape & Signals ([`District.shader`](../unity/Assets/Shaders/Scenery/District.shader), [`Signal.shader`](../unity/Assets/Shaders/Scenery/Signal.shader))**: Renders the 459 surrounding Gaziantep building facades and dynamic pedestrian/vehicular traffic lenses at the İstasyon intersection.
+3. **Analytical Wind Cloth ([`FlagCloth.shader`](../unity/Assets/Shaders/Exterior/FlagCloth.shader))**: Vertex-animated flags driven by global `_AntepBreeze` uniforms with partial-derivative normal recomputation for accurate dynamic sunlight highlights.
+4. **Analytical SDF Contact Shadows ([`ContactShade.shader`](../unity/Assets/Shaders/Scenery/ContactShade.shader))**: Grounded occlusion under display cases and benches via multiplicative blending with zero shadow-map cost.
+5. **Volumetric Atmosphere & Horizon ([`LightShaft.shader`](../unity/Assets/Shaders/Scenery/LightShaft.shader), [`DustMote.shader`](../unity/Assets/Shaders/Scenery/DustMote.shader), [`Skyline.shader`](../unity/Assets/Shaders/Scenery/Skyline.shader), [`CourtyardLeaves.shader`](../unity/Assets/Shaders/Exterior/CourtyardLeaves.shader), [`AmbientGlass.shader`](../unity/Assets/Shaders/Archive/AmbientGlass.shader))**: Procedural spotlight cones, textureless SDF dust motes, single-draw-call Gaziantep citadel skyline, swaying foliage, and Fresnel vitrine glass.
 
-### 2.4 Procedural DSP Audio Engine (`unity/Assets/Scripts/Audio/`)
-Rather than bundling hundreds of megabytes of static WAV effects, interactive sound effects and environmental textures are synthesized programmatically in C#:
-- **[`SoundForge.cs`](../unity/Assets/Scripts/Audio/SoundForge.cs)**: Pure float-buffer DSP primitives designed to run safely off the main thread — deterministic xorshift `Rng`, transposed direct-form II **RBJ Cookbook `Biquad` filters** (`LowPass`, `HighPass`, `BandPass` with click-free `Retune`), and unit-RMS noise band/resonance generators at `44.1 kHz`.
-- **[`SoundRecipes.cs`](../unity/Assets/Scripts/Audio/SoundRecipes.cs)** (`814` LOC): Physically inspired procedural recipes for footsteps across four acoustic surfaces (hall stone, cinema carpet, tram floor, exterior pavement), courtyard wind gusts, tram arrival mechanics, and soft UI feedback cues.
-- **Enter-Play-Mode Hygiene**: Static audio subsystems (`SoundBank`, `SoundRig`, `MuseumHaptics`) register `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` hooks for clean resets without domain reload.
+### 2.4 Procedural DSP Audio, Turkish Voice & Adaptive Mobile Performance
+- **[`SoundForge.cs`](../unity/Assets/Scripts/Audio/SoundForge.cs) & [`SoundRecipes.cs`](../unity/Assets/Scripts/Audio/SoundRecipes.cs)**: Pure float-buffer DSP synthesis on a worker thread (`44.1 kHz`, deterministic xorshift `Rng`, transposed direct-form II RBJ Cookbook biquads) generating surface-aware footsteps (stone, carpet, tram, pavement), wind gusts, and UI feedback with zero WAV bloat.
+- **[`MuseumVoice.cs`](../unity/Assets/Scripts/Audio/MuseumVoice.cs) & [`MuseumUI.Face.cs`](../unity/Assets/Scripts/UI/MuseumUI.Face.cs)**: Manifest-indexed Turkish voice playback synced to 8-phoneme (`X`, `A`–`G`) portrait mouth frames.
+- **`MuseumQuality.cs` & `MuseumLighting.cs`**: Auto-detects Metal/Vulkan and device RAM (`Low`/`Medium`/`High`) to scale `renderScale`, MSAA, shadow cascades, Unity 6 `SkinnedMeshRenderer.meshLodSelectionBias`, SSAO, and zero-allocation 5 Hz lamp/shadow sorting.
 
-### 2.5 Camera, Locomotion & Procedural uGUI
-- **`VisitorCamera.cs`**: Dual first-person and over-the-shoulder third-person rig with sphere-cast spring-arm obstacle pullback, narrow-aisle framing (cinema rows), open-air framing (station/courtyard), and damped gait bob.
-- **`VisitorMotor.cs` & `VisitorWalk.cs`**: Grounded `CharacterController` motor with step-offset tuning, jump arc, one-thumb lateral steer-assist (`SteerFollow`), and procedural locomotion/gaze blending that fires `Footfall` events synced to animation stride phase.
-- **Guided Tour Spline Dolly**: Arc-length parameterized (`routeLength[]`) spring-damped traversal along all 9,415 route samples with `1× / 2× / 3×` speed selector, look-around head offset with spring return, and seamless joystick/WASD instant hand-over (`TakeOverGuide`).
-- **Procedural uGUI & SDF Icons**: Entire responsive safe-area interface (`MuseumUI`, `MuseumKit`, `MuseumUI.Panels`) is constructed in code with zero font-glyph dependency — `MuseumIcons.cs` rasterizes every pictogram once from analytical 2D Signed Distance Functions into mipmapped textures.
+### 2.5 Stride Grounding, Camera & Procedural uGUI
+- **`VisitorStride.cs`, `VisitorGrounding.cs`, `EntranceStairs.cs`, `VisitorMotor.cs`**: Measures exact clip foot-contact velocity to prevent foot sliding, snaps shoe soles cleanly across exterior curbs and entrance staircases, and handles slope/jump physics through `CharacterController`.
+- **`VisitorCamera.cs`**: Dual first-person and third-person spring-arm collision camera with exterior plaza framing and narrow-aisle cinema pullback.
+- **Procedural uGUI & SDF Icons**: Entire responsive safe-area interface (`MuseumUI.*`, `MuseumKit`, `MuseumIcons`) is generated in code with analytical 2D SDF pictograms rasterized once into mipmapped sprites.
 
 ---
 
 ## 3. Automated Editor Pipeline & Headless QA Probes
 
-Every hall scene (`Museum00`–`Museum08`) and the persistent scene (`Memory.unity`) are generated deterministically by [`CampaignScenes.cs`](../unity/Assets/Editor/CampaignScenes.cs), [`LookRig.cs`](../unity/Assets/Editor/LookRig.cs), and [`MuseumScenery.cs`](../unity/Assets/Editor/MuseumScenery.cs) — including automatic double-sided stair-lining mesh colliders (`Lining()`) that guarantee capsule containment along curved flights.
+Every hall scene (`Museum00`–`Museum08`), exterior district, and `Memory.unity` are assembled deterministically by [`CampaignScenes.cs`](../unity/Assets/Editor/CampaignScenes.cs), [`CampaignProps.cs`](../unity/Assets/Editor/CampaignProps.cs), [`LookRig.cs`](../unity/Assets/Editor/LookRig.cs), and `MuseumScenery.*.cs` — including double-sided stair-lining mesh colliders (`Lining()`).
 
-Regressions are caught automatically via headless batchmode probes:
-- **`RouteProbe.cs`**: Sweeps a `0.28 m × 1.77 m` visitor capsule across all 9,415 route segments to verify zero collider obstructions.
-- **`MoveProbe.cs`**: Simulates real `CharacterController` climbs up curved panorama stairs and ramps.
-- **`HallLightProbe.cs`**: Renders offscreen hall frames under mobile lamp budgets and logs luminance percentiles (`mean`, `median`, `p10`, near-black/burnt ratios).
-- **`CampaignChecks.cs`**: Validates touch stick curves, continuous floor raycast coverage (`>= 92.5%`), all 27 exhibit card sites, 8/8 panorama mural bindings, tram rig, lighting rigs, and reflection probes.
-- **`MuseumWalkTest.cs`**: Runtime autonomous player (`-antep-walk`) that walks the full museum end-to-end through real physics and verifies zero stuck states.
+Regressions are verified headlessly in batchmode:
+- **`RouteProbe.cs` & `MoveProbe.cs`**: Capsule sweep across all 9,415 route samples, inverse gate-block verification, and curved stair climb checks.
+- **`TourProbe.Walkways.cs`, `TourProbe.Footing.cs`, `TourProbe.Perimeter.cs`, `TourProbe.Approach.cs`**: Validates 44 exterior walkway routes, 0.25 m perimeter height grids, and 520 shoe-contact samples across sidewalks and entrance stairs.
+- **`QuestChecks.cs`, `FaceProbe.cs`, `GazeProbe.cs`, `SealProbe.cs`**: Verifies all Mode B story rules, lip-sync portrait coverage, 360° panorama gaze targets, and wax seal visuals.
+- **`HallLightProbe.cs` & `CampaignChecks.cs`**: Offscreen luminance histograms under mobile lamp budgets, floor raycast support (`>=92.5%`), all 27 exhibits, 8/8 panorama murals, 9/9 reflection probes, and voice manifests.
+- **`typecheck.sh`**: Invokes Unity 6 Roslyn `csc` directly across Game, Editor, and Player assemblies (`0` errors verified).

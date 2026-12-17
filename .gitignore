@@ -47,14 +47,36 @@
 *.unitypackage
 *.app
 
-# Heavy Unity Asset Packs fetched via unity/Tools/fetch_assets.sh (Release v0.2.0)
+# Heavy Unity Asset Packs fetched via unity/Tools/fetch_assets.sh (Releases v0.2.0 + v1.0.0)
 /unity/Assets/CampaignStage/Meshes/
 /unity/Assets/CampaignStage/01_Tree_Leaves_Foliage_*_breeze.asset
 /unity/Assets/CampaignStage/01_Tree_Leaves_Foliage_*_breeze.asset.meta
+/unity/Assets/CampaignStage/Scenery/Architecture *.asset
+/unity/Assets/CampaignStage/Scenery/Architecture *.asset.meta
+/unity/Assets/CampaignStage/Scenery/Arrival *.asset
+/unity/Assets/CampaignStage/Scenery/Arrival *.asset.meta
+/unity/Assets/CampaignStage/Scenery/Perimeter *.asset
+/unity/Assets/CampaignStage/Scenery/Perimeter *.asset.meta
 /unity/Assets/Art/Exhibits/
 /unity/Assets/Art/SurfaceLibrary/
 /unity/Assets/Art/People/
 /unity/Assets/Art/Motion/
+/unity/Assets/Art/Story/Marks/
+/unity/Assets/Art/Story/Marks.meta
+/unity/Assets/Art/Story/Film/
+/unity/Assets/Art/Story/Film.meta
+/unity/Assets/Art/Story/diary.jpg
+/unity/Assets/Art/Story/diary.jpg.meta
+/unity/Assets/Art/Story/diary-prompt.txt
+/unity/Assets/Art/Story/diary-prompt.txt.meta
+/unity/Assets/Art/Story/LibreBaskerville-OFL.txt
+/unity/Assets/Art/Story/LibreBaskerville-OFL.txt.meta
+/unity/Assets/Resources/Voice/
+/unity/Assets/Resources/Voice.meta
+/unity/Assets/Resources/Film/
+/unity/Assets/Resources/Film.meta
+/unity/Assets/Resources/Faces/
+/unity/Assets/Resources/Faces.meta
 /unity/Assets/Models/Campaign/
 /unity/Assets/Models/Archive/
 
